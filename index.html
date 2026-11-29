@@ -62,6 +62,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .itag-sold{background:#e8f5e9;color:#1b5e20}
 .archive-row{display:flex;justify-content:space-between;align-items:flex-start;padding:10px 0;border-bottom:1px solid #f0f0eb;gap:8px}
 .archive-row:last-child{border-bottom:none}
+.bonus-field{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#f5f5f0;border-radius:8px;padding:8px 10px;font-size:12px}
+.bonus-field .inp{width:auto;flex:1;min-width:110px}
+.bonus-amount{font-weight:600;color:#854F0B;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -179,7 +182,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
         <div id="tech-list"><div style="font-size:13px;color:#aaa">Нет позиций</div></div>
         <div style="border-top:1px solid #f0f0eb;padding-top:12px;margin-top:12px">
           <div class="sec">Добавить</div>
-          <div style="display:grid;gap:6px">
+          <div style="display:grid;gap:6px" oninput="updateManagerBonusPreview()" onchange="updateManagerBonusPreview()">
             <input class="inp" id="tech-name" placeholder="Название техники">
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
               <select class="inp" id="tech-type">
@@ -205,6 +208,16 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
               <input class="inp" type="number" id="tech-sell-price" placeholder="Цена продажи ₽" step="100000">
               <input class="inp" type="date" id="tech-sell-date" placeholder="Дата продажи">
             </div>
+            <div class="bonus-field">
+              <label for="tech-bonus-rate">Бонус менеджера</label>
+              <select class="inp" id="tech-bonus-rate">
+                <option value="">Выберите %</option>
+                <option value="15">15% от маржи</option>
+                <option value="20">20% от маржи</option>
+              </select>
+              <output class="bonus-amount" id="tech-bonus-preview" aria-live="polite">0 ₽</output>
+            </div>
+            <div style="font-size:11px;color:#888">Маржа = продажа − покупка − доп. расходы. Бонус начисляется при продаже, при убытке — 0 ₽.</div>
           </div>
         </div>
         <div style="display:flex;justify-content:space-between;border-top:1px solid #f0f0eb;padding-top:10px;margin-top:10px">
@@ -333,9 +346,15 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
           <span style="font-size:12px;color:#888">Итого маржа: </span>
           <span class="med" style="color:#1a6b3c" id="archive-margin-total">0 ₽</span>
         </div>
-        <div>
-          <span style="font-size:12px;color:#888">НДС 22% к уплате: </span>
-          <span class="med" style="color:#c0392b" id="archive-vat-total">0 ₽</span>
+        <div style="text-align:right;display:grid;gap:8px">
+          <div>
+            <span style="font-size:12px;color:#888">НДС 22% к уплате: </span>
+            <span class="med" style="color:#c0392b" id="archive-vat-total">0 ₽</span>
+          </div>
+          <div>
+            <span style="font-size:12px;color:#888">Бонус менеджеров: </span>
+            <span class="med" style="color:#854F0B" id="archive-bonus-total">0 ₽</span>
+          </div>
         </div>
       </div>
     </div>
@@ -465,6 +484,31 @@ window.saveMargin=async function(){await fbSet('data/margin',parseFloat(document
 window.saveVatRS=async function(){await fbSet('data/vatRS',parseFloat(document.getElementById('vat-rs-inp').value)||0);};
 
 // ТЕХНИКА
+function getManagerBonusRate(value){
+  const rate=Number(value);
+  return rate===15||rate===20?rate:0;
+}
+
+function managerBonus(t){
+  const rate=getManagerBonusRate(t.managerBonusRate);
+  if((t.status||'').trim()!=='sold'||!rate||!t.sellPrice)return 0;
+  const margin=Number(t.sellPrice)-(Number(t.amount)||0)-(Number(t.extra)||0);
+  return Math.round(Math.max(0,margin)*rate/100);
+}
+
+window.updateManagerBonusPreview=function(id){
+  const editing=id!==undefined;
+  const field=name=>document.getElementById(editing?'et-'+name+'-'+id:'tech-'+name);
+  const item={
+    status:field('status').value,
+    amount:parseFloat(field(editing?'amt':'amount').value)||0,
+    extra:parseFloat(field(editing?'ext':'extra').value)||0,
+    sellPrice:parseFloat(field(editing?'sell':'sell-price').value)||0,
+    managerBonusRate:field('bonus-rate').value
+  };
+  field('bonus-preview').textContent=fmt(managerBonus(item))+' ₽';
+};
+
 window.addTech=async function(){
   const name=document.getElementById('tech-name').value.trim();
   const type=document.getElementById('tech-type').value;
@@ -476,8 +520,10 @@ window.addTech=async function(){
   const status=document.getElementById('tech-status').value;
   const sellPrice=parseFloat(document.getElementById('tech-sell-price').value)||0;
   const sellDate=document.getElementById('tech-sell-date').value;
+  const managerBonusRate=getManagerBonusRate(document.getElementById('tech-bonus-rate').value);
   if(!name||!amount)return;
-  const id=Date.now();await fbSet('data/tech/'+id,{id,name,type,date,amount,margin,extra,extraNote,status,sellPrice,sellDate,by:currentUser});
+  if(status==='sold'&&!managerBonusRate){alert('Выберите бонус менеджера: 15% или 20%.');return;}
+  const id=Date.now();await fbSet('data/tech/'+id,{id,name,type,date,amount,margin,extra,extraNote,status,sellPrice,sellDate,managerBonusRate,by:currentUser});
   document.getElementById('tech-name').value='';
   document.getElementById('tech-date').value='';
   document.getElementById('tech-amount').value='';
@@ -487,6 +533,8 @@ window.addTech=async function(){
   document.getElementById('tech-status').value='active';
   document.getElementById('tech-sell-price').value='';
   document.getElementById('tech-sell-date').value='';
+  document.getElementById('tech-bonus-rate').value='';
+  updateManagerBonusPreview();
 };
 window.removeTech=async function(id){
   const item=st.tech.find(t=>t.id===id);if(!item)return;
@@ -506,9 +554,11 @@ window.saveEditTech=async function(id){
   const status=document.getElementById('et-status-'+id).value;
   const sellPrice=parseFloat(document.getElementById('et-sell-'+id).value)||0;
   const sellDate=document.getElementById('et-sdate-'+id).value;
+  const managerBonusRate=getManagerBonusRate(document.getElementById('et-bonus-rate-'+id).value);
   if(!name||!amount)return;
+  if(status==='sold'&&!managerBonusRate){alert('Выберите бонус менеджера: 15% или 20%.');return;}
   const item=st.tech.find(t=>t.id===id);
-  await fbSet('data/tech/'+id,{...item,name,type,date,amount,margin,extra,extraNote,status,sellPrice,sellDate});editingTech=null;
+  await fbSet('data/tech/'+id,{...item,name,type,date,amount,margin,extra,extraNote,status,sellPrice,sellDate,managerBonusRate});editingTech=null;render();
 };
 
 // ПЛАТЕЖИ
@@ -762,8 +812,12 @@ function render(){
         <button class="btn-icon btn-del" onclick="removeTech(${t.id})">✕</button>
       </div></div>`;
     },
-    t=>`<div class="edit-row">
-      <div style="display:grid;gap:6px">
+    renderTechEditor);
+}
+
+function renderTechEditor(t){
+  return `<div class="edit-row">
+      <div style="display:grid;gap:6px" oninput="updateManagerBonusPreview(${t.id})" onchange="updateManagerBonusPreview(${t.id})">
         <input class="inp" id="et-name-${t.id}" value="${t.name}" placeholder="Название">
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
           <select class="inp" id="et-type-${t.id}"><option value="purchase" ${t.type==='purchase'?'selected':''}>Покупка</option><option value="deposit" ${t.type==='deposit'?'selected':''}>Бронь</option></select>
@@ -783,12 +837,24 @@ function render(){
           <select class="inp" id="et-status-${t.id}"><option value="active" ${(t.status||'active')==='active'?'selected':''}>В продаже</option><option value="sold" ${t.status==='sold'?'selected':''}>Продано</option></select>
           <input class="inp" type="date" id="et-sdate-${t.id}" value="${t.sellDate||''}" placeholder="Дата продажи">
         </div>
-        <div style="display:grid;grid-template-columns:1fr auto auto;gap:6px">
+        <div style="display:grid;grid-template-columns:1fr;gap:6px">
           <input class="inp" type="number" id="et-sell-${t.id}" value="${t.sellPrice||''}" step="10000" placeholder="Цена продажи ₽">
+        </div>
+        <div class="bonus-field">
+          <label for="et-bonus-rate-${t.id}">Бонус менеджера</label>
+          <select class="inp" id="et-bonus-rate-${t.id}">
+            <option value="">Выберите %</option>
+            <option value="15" ${getManagerBonusRate(t.managerBonusRate)===15?'selected':''}>15% от маржи</option>
+            <option value="20" ${getManagerBonusRate(t.managerBonusRate)===20?'selected':''}>20% от маржи</option>
+          </select>
+          <output class="bonus-amount" id="et-bonus-preview-${t.id}" aria-live="polite">${fmt(managerBonus(t))} ₽</output>
+        </div>
+        <div style="font-size:11px;color:#888">Маржа = продажа − покупка − доп. расходы. При убытке бонус — 0 ₽.</div>
+        <div style="display:flex;gap:6px;justify-content:flex-end">
           <button class="btn-icon btn-ok" onclick="saveEditTech(${t.id})">✓</button>
           <button class="btn-icon" onclick="cancelEditTech()">✕</button>
         </div>
-      </div></div>`);
+      </div></div>`;
 }
 
 window.restoreTech=async function(id){
@@ -818,14 +884,19 @@ function renderArchive(){
     archiveEl.innerHTML='<div style="font-size:13px;color:#aaa;padding:4px 0">'+(soldTech.length>0?'Нет сделок за выбранный период':'Нет завершённых сделок')+'</div>';
     document.getElementById('archive-margin-total').textContent='0 ₽';
     document.getElementById('archive-vat-total').textContent='0 ₽';
+    document.getElementById('archive-bonus-total').textContent='0 ₽';
     return;
   }
-  let totalMargin=0, totalVat=0;
+  let totalMargin=0, totalVat=0, totalBonus=0;
   archiveEl.innerHTML=filtered.map(t=>{
     const cost=t.amount+(t.extra||0);
     const realMargin=t.sellPrice?t.sellPrice-cost:null;
     const vat=realMargin&&realMargin>0?Math.round(realMargin*22/122):0;
+    const bonus=managerBonus(t);
+    const bonusRate=getManagerBonusRate(t.managerBonusRate);
+    totalBonus+=bonus;
     if(realMargin!==null){totalMargin+=realMargin;totalVat+=vat;}
+    if(editingTech===t.id)return renderTechEditor(t);
     const daysInSale=t.date&&t.sellDate?Math.floor((new Date(t.sellDate+'T00:00:00')-new Date(t.date+'T00:00:00'))/(1000*60*60*24)):null;
     return `<div class="archive-row">
       <div style="min-width:0;flex:1">
@@ -841,9 +912,11 @@ function renderArchive(){
           ${t.sellPrice?`<span style="font-size:11px;color:#888">продано: <b style="color:#1a6b3c">${fmt(t.sellPrice)} ₽</b></span>`:''}
           ${realMargin!==null?`<span style="font-size:11px;color:#888">маржа: <b style="${realMargin>=0?'color:#1a6b3c':'color:#c0392b'}">${realMargin>=0?'+':''}${fmt(realMargin)} ₽</b></span>`:''}
           ${vat>0?`<span style="font-size:11px;color:#888">НДС 22%: <b style="color:#c0392b">${fmt(vat)} ₽</b></span>`:''}
+          <span style="font-size:11px;color:#888">бонус менеджера${bonusRate?' '+bonusRate+'%':''}: <b style="color:#854F0B">${bonusRate?fmt(bonus)+' ₽':'не задан'}</b></span>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:5px;flex-shrink:0">
+        <button class="btn-icon" onclick="startEditTech(${t.id})" title="Редактировать сделку">✏️</button>
         <button class="btn-icon" onclick="restoreTech(${t.id})" title="Вернуть в продажу">↩️</button>
         <button class="btn-icon btn-del" onclick="removeTech(${t.id})" title="Удалить">✕</button>
       </div>
@@ -852,6 +925,7 @@ function renderArchive(){
   document.getElementById('archive-margin-total').textContent=(totalMargin>=0?'+':'')+fmt(totalMargin)+' ₽';
   document.getElementById('archive-margin-total').style.color=totalMargin>=0?'#1a6b3c':'#c0392b';
   document.getElementById('archive-vat-total').textContent=fmt(totalVat)+' ₽';
+  document.getElementById('archive-bonus-total').textContent=fmt(totalBonus)+' ₽';
 }
 
 window.showTrash=function(){
