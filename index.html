@@ -908,7 +908,8 @@ function renderArchive(){
           ${t.by?`<span style="font-size:11px;color:${getU(t.by).color}">· ${t.by}</span>`:''}
         </div>
         <div style="display:flex;gap:12px;margin-top:4px;flex-wrap:wrap">
-          <span style="font-size:11px;color:#888">куплено: <b>${fmt(cost)} ₽</b></span>
+          <span style="font-size:11px;color:#888">куплено: <b>${fmt(t.amount)} ₽</b></span>
+          <span style="font-size:11px;color:#888">вложения: <b>${fmt(t.extra||0)} ₽</b></span>
           ${t.sellPrice?`<span style="font-size:11px;color:#888">продано: <b style="color:#1a6b3c">${fmt(t.sellPrice)} ₽</b></span>`:''}
           ${realMargin!==null?`<span style="font-size:11px;color:#888">маржа: <b style="${realMargin>=0?'color:#1a6b3c':'color:#c0392b'}">${realMargin>=0?'+':''}${fmt(realMargin)} ₽</b></span>`:''}
           ${vat>0?`<span style="font-size:11px;color:#888">НДС 22%: <b style="color:#c0392b">${fmt(vat)} ₽</b></span>`:''}
