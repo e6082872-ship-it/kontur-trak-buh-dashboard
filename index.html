@@ -30,6 +30,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .row:last-child{border-bottom:none}
 .inp{width:100%;padding:7px 10px;font-size:13px;border-radius:8px;border:1px solid #ddd;background:#fff;color:#1a1a1a;outline:none}
 .inp:focus{border-color:#999}
+.amount-field{min-width:0}
+.field-caption{display:block;font-size:11px;color:#888;margin-top:4px;line-height:1.3}
 .btn{font-size:13px;padding:7px 14px;border-radius:8px;border:1px solid #ddd;background:#fff;cursor:pointer;color:#555;white-space:nowrap}
 .btn:hover{background:#f5f5f0}
 .btn-icon{font-size:12px;padding:3px 8px;border-radius:6px;border:1px solid #ddd;background:#fff;cursor:pointer;color:#555}
@@ -65,6 +67,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .bonus-field{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#f5f5f0;border-radius:8px;padding:8px 10px;font-size:12px}
 .bonus-field .inp{width:auto;flex:1;min-width:110px}
 .bonus-amount{font-weight:600;color:#854F0B;white-space:nowrap}
+.bonus-status{width:auto;padding:3px 7px;font-size:11px;cursor:pointer}
+.bonus-status:disabled{opacity:.6;cursor:default}
 </style>
 </head>
 <body>
@@ -171,6 +175,28 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
       </div>
     </div>
 
+    <!-- ЧИСТАЯ ПРИБЫЛЬ ЗА ЗАВЕРШЁННЫЙ МЕСЯЦ -->
+    <div class="card" style="border-left:4px solid #1D9E75">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <div style="font-size:13px;font-weight:500">Чистая прибыль за месяц</div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <label class="lbl" for="monthly-profit-month" style="margin-bottom:0">Месяц</label>
+          <select class="inp" id="monthly-profit-month" style="width:auto;max-width:220px" onchange="renderMonthlyProfit()"></select>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px">
+        <div id="monthly-profit-total" style="font-size:24px;font-weight:700;color:#0F6E56" aria-live="polite">—</div>
+        <div style="font-size:11px;color:#888">Маржа − НДС − бонусы − постоянные расходы</div>
+      </div>
+      <div style="display:flex;gap:6px 16px;flex-wrap:wrap;font-size:12px;color:#888;margin-top:8px">
+        <span>Маржа: <b id="monthly-profit-margin" style="color:#1a1a1a">—</b></span>
+        <span>НДС: <b id="monthly-profit-vat" style="color:#1a1a1a">—</b></span>
+        <span>Бонусы: <b id="monthly-profit-bonus" style="color:#1a1a1a">—</b></span>
+        <span>Постоянные расходы: <b id="monthly-profit-payments" style="color:#1a1a1a">—</b><span id="monthly-profit-payment-details" style="font-size:11px;overflow-wrap:anywhere"></span></span>
+      </div>
+      <div id="monthly-profit-note" style="font-size:11px;color:#888;margin-top:8px;line-height:1.5"></div>
+    </div>
+
     <!-- ТЕХНИКА + ПЛАТЕЖИ -->
     <div class="g2" style="margin-bottom:12px">
 
@@ -184,6 +210,10 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
           <div class="sec">Добавить</div>
           <div style="display:grid;gap:6px" oninput="updateManagerBonusPreview()" onchange="updateManagerBonusPreview()">
             <input class="inp" id="tech-name" placeholder="Название техники">
+            <div>
+              <label class="lbl" for="tech-vin" style="display:block">VIN-номер</label>
+              <input class="inp" type="text" id="tech-vin" placeholder="Введите VIN-номер" autocomplete="off" autocapitalize="characters" spellcheck="false">
+            </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
               <select class="inp" id="tech-type">
                 <option value="purchase">Покупка</option>
@@ -191,21 +221,33 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
               </select>
               <input class="inp" type="date" id="tech-date">
             </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:6px">
-              <input class="inp" type="number" id="tech-amount" placeholder="Сумма покупки ₽" step="100000">
-              <input class="inp" type="number" id="tech-margin" placeholder="План. маржа ₽" step="10000">
+            <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:6px;align-items:start">
+              <div class="amount-field">
+                <input class="inp" type="number" id="tech-amount" placeholder="Сумма покупки ₽" step="100000">
+                <label class="field-caption" for="tech-amount">Цена покупки</label>
+              </div>
+              <div class="amount-field">
+                <input class="inp" type="number" id="tech-margin" placeholder="План. маржа ₽" step="10000">
+                <label class="field-caption" for="tech-margin">Планируемая маржа</label>
+              </div>
               <button class="btn" onclick="addTech()">+</button>
             </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-              <input class="inp" type="number" id="tech-extra" placeholder="Доп. расходы ₽ (ремонт, доставка...)" step="10000">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:start">
+              <div class="amount-field">
+                <input class="inp" type="number" id="tech-extra" placeholder="Доп. расходы ₽ (ремонт, доставка...)" step="10000">
+                <label class="field-caption" for="tech-extra">Расходы</label>
+              </div>
               <input class="inp" type="text" id="tech-extra-note" placeholder="Комментарий (за что)">
             </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;align-items:start">
               <select class="inp" id="tech-status">
                 <option value="active">В продаже</option>
                 <option value="sold">Продано</option>
               </select>
-              <input class="inp" type="number" id="tech-sell-price" placeholder="Цена продажи ₽" step="100000">
+              <div class="amount-field">
+                <input class="inp" type="number" id="tech-sell-price" placeholder="Цена продажи ₽" step="100000">
+                <label class="field-caption" for="tech-sell-price">Цена продажи</label>
+              </div>
               <input class="inp" type="date" id="tech-sell-date" placeholder="Дата продажи">
             </div>
             <div class="bonus-field">
@@ -238,22 +280,33 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
           <div style="font-size:13px;font-weight:500">Предстоящие платежи</div>
           <span class="itag itag-blue">только инфо</span>
         </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <label class="lbl" for="pay-month" style="margin-bottom:0">Месяц платежей</label>
+          <input class="inp" type="month" id="pay-month" style="width:auto;max-width:100%" onchange="changePayMonth()">
+          <button class="btn" id="pay-copy-prev" style="font-size:12px;padding:6px 10px" onclick="copyPreviousMonthPayments()">Копировать предыдущий месяц</button>
+        </div>
+        <div id="pay-copy-message" style="font-size:11px;color:#888;line-height:1.5;margin-bottom:8px;display:none" aria-live="polite"></div>
         <div id="pay-list"><div style="font-size:13px;color:#aaa">Нет платежей</div></div>
+        <div id="pay-unassigned-section" style="display:none;border-top:1px solid #f0f0eb;padding-top:10px;margin-top:10px">
+          <div style="font-size:11px;color:#854F0B;margin-bottom:6px">Платежи без месяца — укажите месяц при редактировании</div>
+          <div id="pay-unassigned-list"></div>
+        </div>
         <div style="border-top:1px solid #f0f0eb;padding-top:12px;margin-top:12px">
           <div class="sec">Добавить</div>
           <div style="display:grid;gap:6px">
             <input class="inp" id="pay-name" placeholder="Статья расходов">
             <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:6px">
-              <input class="inp" type="date" id="pay-date">
+              <input class="inp" type="date" id="pay-date" aria-label="Дата платежа (необязательно)" title="Дата платежа в выбранном месяце (необязательно)">
               <input class="inp" type="number" id="pay-amount" placeholder="Сумма ₽" step="10000">
-              <button class="btn" onclick="addPay()">+</button>
+              <button class="btn" id="pay-add-btn" onclick="addPay()">+</button>
             </div>
           </div>
         </div>
         <div style="display:flex;justify-content:space-between;border-top:1px solid #f0f0eb;padding-top:10px;margin-top:10px">
-          <span style="font-size:12px;color:#888">Итого к сведению</span>
+          <span style="font-size:12px;color:#888">Итого за выбранный месяц</span>
           <span class="med" style="color:#4338CA" id="pay-total">0 ₽</span>
         </div>
+        <div style="font-size:11px;color:#888;margin-top:8px;line-height:1.5">У каждого месяца свой список. При смене месяца записи сохраняются; в новом месяце платежи добавляются заново.</div>
       </div>
 
     </div>
@@ -351,9 +404,15 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
             <span style="font-size:12px;color:#888">НДС 22% к уплате: </span>
             <span class="med" style="color:#c0392b" id="archive-vat-total">0 ₽</span>
           </div>
-          <div>
-            <span style="font-size:12px;color:#888">Бонус менеджеров: </span>
-            <span class="med" style="color:#854F0B" id="archive-bonus-total">0 ₽</span>
+          <div style="display:flex;justify-content:flex-end;gap:8px 20px;flex-wrap:wrap" aria-live="polite">
+            <div>
+              <span style="font-size:12px;color:#888">Бонусов всего за период: </span>
+              <span class="med" style="color:#854F0B" id="archive-bonus-total">0 ₽</span>
+            </div>
+            <div>
+              <span style="font-size:12px;color:#888">Бонусов к выплате: </span>
+              <span class="med" style="color:#c0392b" id="archive-bonus-due">0 ₽</span>
+            </div>
           </div>
         </div>
       </div>
@@ -403,6 +462,7 @@ const firebaseConfig = {
 const app = firebase.initializeApp(firebaseConfig);
 const db  = firebase.database();
 const fmt = n => Math.round(n).toLocaleString('ru');
+const escapeHtml = value => String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const USERS = {
   'Евгений':   {color:'#185FA5',bg:'#E6F1FB',initials:'ЕВ'},
   'Елизавета': {color:'#3B6D11',bg:'#EAF3DE',initials:'ЕЛ'},
@@ -412,6 +472,9 @@ const USERS = {
 let currentUser=null;
 let st={init:0,rs:0,rsDate:'',margin:0,vatRS:0,sc:0,am:0,tech:[],pay:[],recv:[],owe:[]};
 let editingTech=null,editingPay=null,editingRecv=null,editingOwe=null;
+const savingBonusPayments=new Set();
+let paymentCalendarMonth='';
+let copyingPayments=false,copyPaymentNotice='';
 
 const setSyncing=()=>{document.getElementById('sdot').className='sdot ssav';document.getElementById('slbl').textContent='сохраняем…';};
 const setSynced =()=>{document.getElementById('sdot').className='sdot sok'; document.getElementById('slbl').textContent='синхронизировано';};
@@ -496,6 +559,168 @@ function managerBonus(t){
   return Math.round(Math.max(0,margin)*rate/100);
 }
 
+function moscowMonth(now=new Date()){
+  const parts=new Intl.DateTimeFormat('en',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit'}).formatToParts(now);
+  return parts.find(p=>p.type==='year').value+'-'+parts.find(p=>p.type==='month').value;
+}
+
+function recordMonth(date){
+  if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date))return '';
+  const parsed=new Date(date+'T00:00:00Z');
+  return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===date?date.slice(0,7):'';
+}
+
+function validPaymentMonth(month){
+  return typeof month==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(month);
+}
+
+function paymentMonth(payment){
+  return validPaymentMonth(payment.month)?payment.month:recordMonth(payment.date);
+}
+
+function previousPaymentMonth(month){
+  if(!validPaymentMonth(month))return '';
+  const first=new Date(month+'-01T00:00:00Z');
+  first.setUTCMonth(first.getUTCMonth()-1);
+  const previous=first.toISOString().slice(0,7);
+  return validPaymentMonth(previous)?previous:'';
+}
+
+function copiedPaymentDate(date,month){
+  if(!recordMonth(date))return '';
+  const end=new Date(month+'-01T00:00:00Z');
+  end.setUTCMonth(end.getUTCMonth()+1);
+  end.setUTCDate(0);
+  const day=Math.min(Number(date.slice(8,10)),end.getUTCDate());
+  return month+'-'+String(day).padStart(2,'0');
+}
+
+function planPaymentMonthCopy(records,month,by,baseId){
+  const previous=previousPaymentMonth(month);
+  const entries=Object.entries(records||{});
+  const source=entries.filter(([,p])=>p&&!p.deleted&&paymentMonth(p)===previous);
+  const targets=entries.filter(([,p])=>p&&paymentMonth(p)===month);
+  const sourceIds=new Set(source.map(([id])=>id));
+  const linked=new Set(),usedTargets=new Set();
+  for(const [id,p] of targets){
+    if(p.copiedFromMonth===previous&&sourceIds.has(String(p.copiedFromId))){
+      linked.add(String(p.copiedFromId));usedTargets.add(id);
+    }
+  }
+  const normalize=name=>String(name||'').trim().replace(/\s+/g,' ').toLocaleLowerCase('ru');
+  const matches=new Map();
+  const rules=[
+    (t,p,date)=>t.date===date&&Number(t.amount)===Number(p.amount),
+    (t,p,date)=>t.date===date,
+    ()=>true
+  ];
+  for(const rule of rules){
+    for(const [sourceId,p] of source){
+      if(linked.has(sourceId)||matches.has(sourceId)||!normalize(p.name)||!Number.isFinite(Number(p.amount)))continue;
+      const date=copiedPaymentDate(p.date,month);
+      const existing=targets.find(([id,t])=>!t.deleted&&!usedTargets.has(id)&&normalize(t.name)===normalize(p.name)&&rule(t,p,date));
+      if(existing){matches.set(sourceId,existing[0]);usedTargets.add(existing[0]);}
+    }
+  }
+  const result={records:{...(records||{})},sourceCount:source.length,added:0,skipped:0,invalid:0};
+  let nextId=baseId;
+  for(const [sourceId,p] of source){
+    if(linked.has(sourceId)){result.skipped++;continue;}
+    const name=String(p.name||'').trim(),amount=Number(p.amount);
+    if(!name||!Number.isFinite(amount)){result.invalid++;continue;}
+    const date=copiedPaymentDate(p.date,month);
+    if(matches.has(sourceId)){result.skipped++;continue;}
+    while(Object.prototype.hasOwnProperty.call(result.records,String(nextId)))nextId++;
+    if(!Number.isSafeInteger(nextId))throw new Error('Invalid payment id');
+    const id=nextId++;
+    result.records[String(id)]={id,name,amount,date,month,by,copiedFromId:sourceId,copiedFromMonth:previous};
+    result.added++;
+  }
+  return result;
+}
+
+function completedProfitMonths(now=new Date()){
+  const [year,month]=moscowMonth(now).split('-').map(Number);
+  const lastIndex=year*12+month-2;
+  const lastYear=Math.floor(lastIndex/12);
+  let firstIndex=lastYear*12;
+  const dates=[...st.tech.filter(t=>!t.deleted).flatMap(t=>[t.date,t.sellDate]),...st.pay.filter(p=>!p.deleted).map(p=>paymentMonth(p)+'-01')];
+  for(const date of dates){
+    const key=recordMonth(date);
+    if(!key)continue;
+    const [y,m]=key.split('-').map(Number);
+    const index=y*12+m-1;
+    if(index<=lastIndex&&index<firstIndex)firstIndex=index;
+  }
+  const months=[];
+  for(let index=lastIndex;index>=firstIndex;index--){
+    months.push(String(Math.floor(index/12)).padStart(4,'0')+'-'+String(index%12+1).padStart(2,'0'));
+  }
+  return months;
+}
+
+function calculateMonthlyProfit(month){
+  const result={margin:0,vat:0,bonus:0,payments:0,paymentDetails:[],missingPrices:0,missingRates:0,invalidPayments:0};
+  for(const t of st.tech){
+    if(t.deleted||(t.status||'').trim()!=='sold'||recordMonth(t.sellDate)!==month)continue;
+    const price=Number(t.sellPrice),purchase=Number(t.amount),extra=Number(t.extra||0);
+    if(!t.sellPrice||![price,purchase,extra].every(Number.isFinite)){result.missingPrices++;continue;}
+    const margin=price-purchase-extra;
+    result.margin+=margin;
+    result.vat+=margin>0?Math.round(margin*22/122):0;
+    result.bonus+=managerBonus(t);
+    if(margin>0&&!getManagerBonusRate(t.managerBonusRate))result.missingRates++;
+  }
+  for(const p of st.pay){
+    if(p.deleted||paymentMonth(p)!==month)continue;
+    const amount=Number(p.amount);
+    if(!Number.isFinite(amount)){result.invalidPayments++;continue;}
+    result.payments+=amount;
+    result.paymentDetails.push({name:String(p.name||'').trim()||'Без названия',amount});
+  }
+  result.net=result.margin-result.vat-result.bonus-result.payments;
+  return result;
+}
+
+function renderMonthlyProfit(){
+  const select=document.getElementById('monthly-profit-month');
+  const months=completedProfitMonths();
+  const selected=months.includes(select.value)?select.value:months[0];
+  const formatter=new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'});
+  select.innerHTML=months.map(month=>{
+    const label=formatter.format(new Date(month+'-01T00:00:00Z'));
+    return `<option value="${month}">${label.charAt(0).toUpperCase()+label.slice(1)}</option>`;
+  }).join('');
+  select.value=selected;
+  const result=calculateMonthlyProfit(selected);
+  const total=document.getElementById('monthly-profit-total');
+  total.textContent=(result.net>0?'+':'')+fmt(result.net)+' ₽';
+  total.style.color=result.net<0?'#c0392b':'#0F6E56';
+  for(const key of ['margin','vat','bonus','payments']){
+    document.getElementById('monthly-profit-'+key).textContent=fmt(result[key])+' ₽';
+  }
+  document.getElementById('monthly-profit-payment-details').textContent=result.paymentDetails.length?' ('+result.paymentDetails.map(p=>p.name+' — '+fmt(p.amount)+' ₽').join(', ')+')':'';
+  const notes=['Продажи — по дате продажи, постоянные расходы — по выбранному месяцу учёта. Бонусы учитываются независимо от выплаты.'];
+  const undatedSales=st.tech.filter(t=>!t.deleted&&(t.status||'').trim()==='sold'&&!recordMonth(t.sellDate)).length;
+  const undatedPayments=st.pay.filter(p=>!p.deleted&&!paymentMonth(p)).length;
+  if(undatedSales)notes.push('Без корректной даты продажи: '+undatedSales+' — не включены.');
+  if(undatedPayments)notes.push('Платежей без месяца: '+undatedPayments+' — не включены.');
+  if(result.missingPrices)notes.push('Продаж без цены или с некорректными суммами: '+result.missingPrices+' — не включены.');
+  if(result.missingRates)notes.push('Не задан процент бонуса у сделок: '+result.missingRates+' — прибыль предварительная.');
+  if(result.invalidPayments)notes.push('Платежей с некорректной суммой: '+result.invalidPayments+' — не включены.');
+  document.getElementById('monthly-profit-note').textContent=notes.join(' ');
+}
+
+function scheduleMonthlyProfitRefresh(){
+  const [year,month]=moscowMonth().split('-').map(Number);
+  const nextMonthStart=Date.UTC(year,month,1)-3*60*60*1000;
+  const delay=Math.min(2147483647,Math.max(1,nextMonthStart-Date.now()+100));
+  setTimeout(()=>{
+    if(currentUser){renderPayments();renderMonthlyProfit();}
+    scheduleMonthlyProfitRefresh();
+  },delay);
+}
+
 window.updateManagerBonusPreview=function(id){
   const editing=id!==undefined;
   const field=name=>document.getElementById(editing?'et-'+name+'-'+id:'tech-'+name);
@@ -511,6 +736,7 @@ window.updateManagerBonusPreview=function(id){
 
 window.addTech=async function(){
   const name=document.getElementById('tech-name').value.trim();
+  const vin=document.getElementById('tech-vin').value.trim().toUpperCase();
   const type=document.getElementById('tech-type').value;
   const date=document.getElementById('tech-date').value;
   const amount=parseFloat(document.getElementById('tech-amount').value)||0;
@@ -523,8 +749,9 @@ window.addTech=async function(){
   const managerBonusRate=getManagerBonusRate(document.getElementById('tech-bonus-rate').value);
   if(!name||!amount)return;
   if(status==='sold'&&!managerBonusRate){alert('Выберите бонус менеджера: 15% или 20%.');return;}
-  const id=Date.now();await fbSet('data/tech/'+id,{id,name,type,date,amount,margin,extra,extraNote,status,sellPrice,sellDate,managerBonusRate,by:currentUser});
+  const id=Date.now();await fbSet('data/tech/'+id,{id,name,vin,type,date,amount,margin,extra,extraNote,status,sellPrice,sellDate,managerBonusRate,by:currentUser});
   document.getElementById('tech-name').value='';
+  document.getElementById('tech-vin').value='';
   document.getElementById('tech-date').value='';
   document.getElementById('tech-amount').value='';
   document.getElementById('tech-margin').value='';
@@ -545,6 +772,7 @@ window.startEditTech=function(id){editingTech=id;render();};
 window.cancelEditTech=function(){editingTech=null;render();};
 window.saveEditTech=async function(id){
   const name=document.getElementById('et-name-'+id).value.trim();
+  const vin=document.getElementById('et-vin-'+id).value.trim().toUpperCase();
   const type=document.getElementById('et-type-'+id).value;
   const date=document.getElementById('et-date-'+id).value;
   const amount=parseFloat(document.getElementById('et-amt-'+id).value)||0;
@@ -558,17 +786,127 @@ window.saveEditTech=async function(id){
   if(!name||!amount)return;
   if(status==='sold'&&!managerBonusRate){alert('Выберите бонус менеджера: 15% или 20%.');return;}
   const item=st.tech.find(t=>t.id===id);
-  await fbSet('data/tech/'+id,{...item,name,type,date,amount,margin,extra,extraNote,status,sellPrice,sellDate,managerBonusRate});editingTech=null;render();
+  await fbSet('data/tech/'+id,{...item,name,vin,type,date,amount,margin,extra,extraNote,status,sellPrice,sellDate,managerBonusRate});editingTech=null;render();
 };
 
 // ПЛАТЕЖИ
+function clearPaymentDraft(){
+  for(const id of ['pay-name','pay-date','pay-amount'])document.getElementById(id).value='';
+}
+
+function renderPayRow(p){
+  return `<div class="row">
+    <div style="min-width:0;flex:1">
+      <div style="font-size:13px">${escapeHtml(p.name)}</div>
+      <div style="font-size:11px;color:#aaa;margin-top:2px">${recordMonth(p.date)?new Date(p.date+'T00:00:00').toLocaleDateString('ru-RU'):'Дата не указана'} ${p.by?'· <span style="color:'+getU(p.by).color+'">'+escapeHtml(p.by)+'</span>':''}</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:5px;flex-shrink:0">
+      <b style="color:#4338CA">${fmt(p.amount)} ₽</b>
+      <button class="btn-icon" onclick="startEditPay(${p.id})" ${copyingPayments?'disabled':''}>✏️</button>
+      <button class="btn-icon btn-del" onclick="removePay(${p.id})" ${copyingPayments?'disabled':''}>✕</button>
+    </div>
+  </div>`;
+}
+
+function renderPayEditor(p){
+  return `<div class="edit-row" style="display:grid;gap:6px">
+    <input class="inp" id="ep-name-${p.id}" value="${escapeHtml(p.name)}" aria-label="Статья расходов">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+      <div style="min-width:0">
+        <label class="lbl" for="ep-month-${p.id}" style="display:block">Месяц платежа</label>
+        <input class="inp" type="month" id="ep-month-${p.id}" value="${paymentMonth(p)||document.getElementById('pay-month').value}">
+      </div>
+      <div style="min-width:0">
+        <label class="lbl" for="ep-date-${p.id}" style="display:block">Дата (необязательно)</label>
+        <input class="inp" type="date" id="ep-date-${p.id}" value="${escapeHtml(p.date)}">
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px">
+      <input class="inp" type="number" id="ep-amt-${p.id}" value="${escapeHtml(p.amount)}" step="10000" aria-label="Сумма платежа">
+      <button class="btn-icon btn-ok" onclick="saveEditPay(${p.id})">✓</button>
+      <button class="btn-icon" onclick="cancelEditPay()">✕</button>
+    </div>
+  </div>`;
+}
+
+function renderPayments(){
+  const input=document.getElementById('pay-month');
+  const currentMonth=moscowMonth();
+  if(!copyingPayments&&paymentCalendarMonth&&paymentCalendarMonth!==currentMonth&&input.value===paymentCalendarMonth){
+    input.value=currentMonth;
+    editingPay=null;
+    copyPaymentNotice='';
+    clearPaymentDraft();
+  }
+  if(!copyingPayments)paymentCalendarMonth=currentMonth;
+  if(!validPaymentMonth(input.value))input.value=currentMonth;
+  input.disabled=copyingPayments;
+  document.getElementById('pay-copy-prev').disabled=copyingPayments||editingPay!==null;
+  document.getElementById('pay-copy-prev').textContent=copyingPayments?'Копируем…':'Копировать предыдущий месяц';
+  document.getElementById('pay-add-btn').disabled=copyingPayments;
+  const notice=document.getElementById('pay-copy-message');
+  notice.textContent=copyPaymentNotice;
+  notice.style.display=copyPaymentNotice?'block':'none';
+  const items=st.pay.filter(p=>!p.deleted&&paymentMonth(p)===input.value);
+  renderList('pay-list',items,editingPay,renderPayRow,renderPayEditor);
+  if(!items.length)document.getElementById('pay-list').innerHTML='<div style="font-size:13px;color:#aaa;padding:4px 0">Нет платежей за выбранный месяц</div>';
+  document.getElementById('pay-total').textContent=fmt(items.reduce((sum,p)=>sum+(Number(p.amount)||0),0))+' ₽';
+  const unassigned=st.pay.filter(p=>!p.deleted&&!paymentMonth(p));
+  document.getElementById('pay-unassigned-section').style.display=unassigned.length?'block':'none';
+  if(unassigned.length)renderList('pay-unassigned-list',unassigned,editingPay,renderPayRow,renderPayEditor);
+  else document.getElementById('pay-unassigned-list').innerHTML='';
+}
+
+window.changePayMonth=function(){
+  if(copyingPayments)return;
+  const input=document.getElementById('pay-month');
+  if(!validPaymentMonth(input.value))input.value=moscowMonth();
+  editingPay=null;
+  copyPaymentNotice='';
+  clearPaymentDraft();
+  renderPayments();
+};
+
+window.copyPreviousMonthPayments=async function(){
+  if(copyingPayments||editingPay!==null)return;
+  const month=document.getElementById('pay-month').value;
+  if(!validPaymentMonth(month)||!previousPaymentMonth(month)){alert('Выберите месяц для копирования.');return;}
+  copyingPayments=true;copyPaymentNotice='Копируем платежи предыдущего месяца…';
+  renderPayments();setSyncing();
+  let plan;
+  const baseId=Date.now(),by=currentUser;
+  try{
+    const result=await db.ref('data/pay').transaction(records=>{
+      plan=planPaymentMonthCopy(records,month,by,baseId);
+      return plan.added?plan.records:undefined;
+    });
+    setSynced();
+    if(result.committed)copyPaymentNotice='Скопировано платежей: '+plan.added+'.'+(plan.skipped?' Уже есть или перенесены ранее: '+plan.skipped+'.':'');
+    else if(!plan?.sourceCount)copyPaymentNotice='За предыдущий месяц платежей нет.';
+    else if(plan.skipped)copyPaymentNotice='Все корректные платежи уже есть в выбранном месяце или были перенесены ранее.';
+    else copyPaymentNotice='Подходящих платежей для копирования нет.';
+    if(plan?.invalid)copyPaymentNotice+=' Не скопированы записи без названия или с некорректной суммой: '+plan.invalid+'.';
+  }catch(error){
+    copyPaymentNotice='Не удалось подтвердить копирование. Проверьте соединение и повторите — уже перенесённые платежи не добавятся повторно.';
+    document.getElementById('sdot').className='sdot ssav';
+    document.getElementById('slbl').textContent='не удалось сохранить';
+  }finally{
+    copyingPayments=false;
+    renderPayments();
+  }
+};
+
 window.addPay=async function(){
+  if(copyingPayments)return;
   const name=document.getElementById('pay-name').value.trim();
   const date=document.getElementById('pay-date').value;
   const amount=parseFloat(document.getElementById('pay-amount').value)||0;
+  const month=document.getElementById('pay-month').value;
   if(!name||!amount)return;
-  const id=Date.now();await fbSet('data/pay/'+id,{id,name,date,amount,by:currentUser});
-  document.getElementById('pay-name').value='';document.getElementById('pay-date').value='';document.getElementById('pay-amount').value='';
+  if(!validPaymentMonth(month)){alert('Выберите месяц платежа.');return;}
+  if(date&&recordMonth(date)!==month){alert('Дата платежа должна относиться к выбранному месяцу. Измените дату или выберите другой месяц.');return;}
+  const id=Date.now();await fbSet('data/pay/'+id,{id,name,date,month,amount,by:currentUser});
+  clearPaymentDraft();
 };
 window.removePay=async function(id){
   const item=st.pay.find(p=>p.id===id);if(!item)return;
@@ -580,10 +918,13 @@ window.cancelEditPay=function(){editingPay=null;render();};
 window.saveEditPay=async function(id){
   const name=document.getElementById('ep-name-'+id).value.trim();
   const date=document.getElementById('ep-date-'+id).value;
+  const month=document.getElementById('ep-month-'+id).value;
   const amount=parseFloat(document.getElementById('ep-amt-'+id).value)||0;
   if(!name||!amount)return;
+  if(!validPaymentMonth(month)){alert('Выберите месяц платежа.');return;}
+  if(date&&recordMonth(date)!==month){alert('Дата платежа должна относиться к выбранному месяцу. Измените дату или месяц.');return;}
   const item=st.pay.find(p=>p.id===id);
-  await fbSet('data/pay/'+id,{...item,name,date,amount});editingPay=null;
+  await fbSet('data/pay/'+id,{...item,name,date,month,amount});editingPay=null;renderPayments();
 };
 
 // НАМ ДОЛЖНЫ
@@ -638,7 +979,6 @@ function render(){
   const techTotal=activeTech.reduce((a,t)=>a+t.amount,0);
   const extraTotal=activeTech.reduce((a,t)=>a+(t.extra||0),0);
   const marginTotal=activeTech.reduce((a,t)=>a+(t.margin||0),0);
-  const payTotal =st.pay.reduce((a,p)=>a+p.amount,0);
   const recvTotal=st.recv.reduce((a,r)=>a+r.amount,0);
   const oweTotal =st.owe.reduce((a,o)=>a+o.amount,0);
 
@@ -677,7 +1017,6 @@ function render(){
       hintEl.style.display='none';
     }
   }
-  document.getElementById('pay-total').textContent=fmt(payTotal)+' ₽';
   document.getElementById('recv-total').textContent=fmt(recvTotal)+' ₽';
   document.getElementById('owe-total').textContent=fmt(oweTotal)+' ₽';
   document.getElementById('margin-display').textContent=st.margin?fmt(st.margin)+' ₽':'—';
@@ -707,24 +1046,7 @@ function render(){
     alertZ.innerHTML=`<div class="alert-r">🚨 Тело тратится! Факт меньше плана на <span style="font-size:18px">${fmt(diff)} ₽</span> &nbsp;·&nbsp; Факт: ${fmt(actual)} ₽ &nbsp;·&nbsp; План: ${fmt(st.init)} ₽</div>`;
   } else alertZ.innerHTML='';
 
-  renderList('pay-list',st.pay,editingPay,
-    p=>`<div class="row">
-      <div style="min-width:0;flex:1">
-        <div style="font-size:13px">${p.name}</div>
-        <div style="font-size:11px;color:#aaa;margin-top:2px">${p.date?new Date(p.date+'T00:00:00').toLocaleDateString('ru-RU'):''} ${p.by?'· <span style="color:'+getU(p.by).color+'">'+p.by+'</span>':''}</div>
-      </div>
-      <div style="display:flex;align-items:center;gap:5px;flex-shrink:0">
-        <b style="color:#4338CA">${fmt(p.amount)} ₽</b>
-        <button class="btn-icon" onclick="startEditPay(${p.id})">✏️</button>
-        <button class="btn-icon btn-del" onclick="removePay(${p.id})">✕</button>
-      </div></div>`,
-    p=>`<div class="edit-row"><div class="eg3">
-      <input class="inp" id="ep-name-${p.id}" value="${p.name}">
-      <input class="inp" type="date" id="ep-date-${p.id}" value="${p.date||''}">
-      <input class="inp" type="number" id="ep-amt-${p.id}" value="${p.amount}" step="10000">
-      <button class="btn-icon btn-ok" onclick="saveEditPay(${p.id})">✓</button>
-      <button class="btn-icon" onclick="cancelEditPay()">✕</button>
-    </div></div>`);
+  renderPayments();
 
   renderList('recv-list',st.recv,editingRecv,
     r=>`<div class="row">
@@ -783,6 +1105,7 @@ function render(){
   if(vaccrEl) vaccrEl.textContent=qVat?fmt(qVat)+' ₽ ('+qLabel+')':'0 ₽ ('+qLabel+')';
 
   renderArchive();
+  renderMonthlyProfit();
 
   // рендер активных в tech-list (только не проданные)
   renderList('tech-list',activeTech,editingTech,
@@ -792,6 +1115,7 @@ function render(){
       return `<div class="row" style="${over60?'background:#fff5f5;border-radius:8px;padding:8px;margin:2px -4px;border-left:3px solid #e74c3c;':''}">
       <div style="min-width:0;flex:1">
         <div style="font-size:13px;font-weight:${over60?'600':'400'}">${t.name}</div>
+        ${t.vin?`<div style="font-size:11px;color:#888;margin-top:3px;overflow-wrap:anywhere">VIN: ${escapeHtml(t.vin)}</div>`:''}
         <div style="display:flex;gap:6px;margin-top:3px;align-items:center;flex-wrap:wrap">
           <span style="font-size:11px;padding:1px 7px;border-radius:6px;${t.type==='purchase'?'background:#FFF3E0;color:#8a4500':'background:#E8F4FD;color:#1a5276'}">${t.type==='purchase'?'покупка':'бронь'}</span>
           ${t.date?`<span style="font-size:11px;color:#aaa">${new Date(t.date+'T00:00:00').toLocaleDateString('ru-RU')}</span>`:''}
@@ -819,26 +1143,38 @@ function renderTechEditor(t){
   return `<div class="edit-row">
       <div style="display:grid;gap:6px" oninput="updateManagerBonusPreview(${t.id})" onchange="updateManagerBonusPreview(${t.id})">
         <input class="inp" id="et-name-${t.id}" value="${t.name}" placeholder="Название">
+        <div>
+          <label class="lbl" for="et-vin-${t.id}" style="display:block">VIN-номер</label>
+          <input class="inp" type="text" id="et-vin-${t.id}" value="${escapeHtml(t.vin)}" placeholder="Введите VIN-номер" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
           <select class="inp" id="et-type-${t.id}"><option value="purchase" ${t.type==='purchase'?'selected':''}>Покупка</option><option value="deposit" ${t.type==='deposit'?'selected':''}>Бронь</option></select>
           <input class="inp" type="date" id="et-date-${t.id}" value="${t.date||''}">
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-          <input class="inp" type="number" id="et-amt-${t.id}" value="${t.amount}" step="100000" placeholder="Сумма покупки ₽">
-          <input class="inp" type="number" id="et-ext-${t.id}" value="${t.extra||''}" step="10000" placeholder="Доп. расходы ₽">
+          <div class="amount-field">
+            <input class="inp" type="number" id="et-amt-${t.id}" value="${t.amount}" step="100000" placeholder="Сумма покупки ₽">
+            <label class="field-caption" for="et-amt-${t.id}">Цена покупки</label>
+          </div>
+          <div class="amount-field">
+            <input class="inp" type="number" id="et-ext-${t.id}" value="${t.extra||''}" step="10000" placeholder="Доп. расходы ₽">
+            <label class="field-caption" for="et-ext-${t.id}">Расходы</label>
+          </div>
         </div>
         <div style="display:grid;grid-template-columns:1fr;gap:6px">
           <input class="inp" type="text" id="et-enote-${t.id}" value="${t.extraNote||''}" placeholder="Комментарий к доп. расходам">
         </div>
-        <div style="display:grid;grid-template-columns:1fr;gap:6px">
+        <div class="amount-field">
           <input class="inp" type="number" id="et-mgn-${t.id}" value="${t.margin||''}" step="10000" placeholder="План. маржа ₽">
+          <label class="field-caption" for="et-mgn-${t.id}">Планируемая маржа</label>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
           <select class="inp" id="et-status-${t.id}"><option value="active" ${(t.status||'active')==='active'?'selected':''}>В продаже</option><option value="sold" ${t.status==='sold'?'selected':''}>Продано</option></select>
           <input class="inp" type="date" id="et-sdate-${t.id}" value="${t.sellDate||''}" placeholder="Дата продажи">
         </div>
-        <div style="display:grid;grid-template-columns:1fr;gap:6px">
+        <div class="amount-field">
           <input class="inp" type="number" id="et-sell-${t.id}" value="${t.sellPrice||''}" step="10000" placeholder="Цена продажи ₽">
+          <label class="field-caption" for="et-sell-${t.id}">Цена продажи</label>
         </div>
         <div class="bonus-field">
           <label for="et-bonus-rate-${t.id}">Бонус менеджера</label>
@@ -869,6 +1205,29 @@ window.clearArchiveFilter=function(){
   renderArchive();
 };
 
+window.setManagerBonusPaid=async function(id,value,control){
+  if(savingBonusPayments.has(id)||!['paid','unpaid'].includes(value))return;
+  savingBonusPayments.add(id);
+  if(control)control.disabled=true;
+  setSyncing();
+  try{
+    const result=await db.ref('data/tech/'+id).transaction(item=>{
+      if(!item||item.deleted||(item.status||'').trim()!=='sold'||managerBonus(item)<=0)return;
+      return {...item,managerBonusPaid:value==='paid'};
+    });
+    setSynced();
+    if(!result.committed)alert('Статус не изменён: сделка удалена, возвращена в продажу или бонус не начислен.');
+  }catch(error){
+    document.getElementById('sdot').className='sdot ssav';
+    document.getElementById('slbl').textContent='не удалось сохранить';
+    alert('Не удалось сохранить статус выплаты. Попробуйте ещё раз.');
+  }finally{
+    savingBonusPayments.delete(id);
+    renderArchive();
+    if(control)control.disabled=false;
+  }
+};
+
 function renderArchive(){
   const soldTech=st.tech.filter(t=>(t.status||'').trim()==='sold');
   const fromVal=document.getElementById('archive-from').value;
@@ -885,9 +1244,10 @@ function renderArchive(){
     document.getElementById('archive-margin-total').textContent='0 ₽';
     document.getElementById('archive-vat-total').textContent='0 ₽';
     document.getElementById('archive-bonus-total').textContent='0 ₽';
+    document.getElementById('archive-bonus-due').textContent='0 ₽';
     return;
   }
-  let totalMargin=0, totalVat=0, totalBonus=0;
+  let totalMargin=0, totalVat=0, totalBonus=0, totalBonusDue=0;
   archiveEl.innerHTML=filtered.map(t=>{
     const cost=t.amount+(t.extra||0);
     const realMargin=t.sellPrice?t.sellPrice-cost:null;
@@ -895,12 +1255,14 @@ function renderArchive(){
     const bonus=managerBonus(t);
     const bonusRate=getManagerBonusRate(t.managerBonusRate);
     totalBonus+=bonus;
+    if(t.managerBonusPaid!==true)totalBonusDue+=bonus;
     if(realMargin!==null){totalMargin+=realMargin;totalVat+=vat;}
     if(editingTech===t.id)return renderTechEditor(t);
     const daysInSale=t.date&&t.sellDate?Math.floor((new Date(t.sellDate+'T00:00:00')-new Date(t.date+'T00:00:00'))/(1000*60*60*24)):null;
     return `<div class="archive-row">
       <div style="min-width:0;flex:1">
         <div style="font-size:13px;font-weight:500">${t.name}</div>
+        ${t.vin?`<div style="font-size:11px;color:#888;margin-top:3px;overflow-wrap:anywhere">VIN: ${escapeHtml(t.vin)}</div>`:''}
         <div style="display:flex;gap:6px;margin-top:3px;align-items:center;flex-wrap:wrap">
           <span class="itag itag-sold">✅ продано</span>
           ${t.sellDate?`<span style="font-size:11px;color:#aaa">${new Date(t.sellDate+'T00:00:00').toLocaleDateString('ru-RU')}</span>`:''}
@@ -913,7 +1275,13 @@ function renderArchive(){
           ${t.sellPrice?`<span style="font-size:11px;color:#888">продано: <b style="color:#1a6b3c">${fmt(t.sellPrice)} ₽</b></span>`:''}
           ${realMargin!==null?`<span style="font-size:11px;color:#888">маржа: <b style="${realMargin>=0?'color:#1a6b3c':'color:#c0392b'}">${realMargin>=0?'+':''}${fmt(realMargin)} ₽</b></span>`:''}
           ${vat>0?`<span style="font-size:11px;color:#888">НДС 22%: <b style="color:#c0392b">${fmt(vat)} ₽</b></span>`:''}
-          <span style="font-size:11px;color:#888">бонус менеджера${bonusRate?' '+bonusRate+'%':''}: <b style="color:#854F0B">${bonusRate?fmt(bonus)+' ₽':'не задан'}</b></span>
+          <span style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <span style="font-size:11px;color:#888">бонус менеджера${bonusRate?' '+bonusRate+'%':''}: <b style="color:#854F0B">${bonusRate?fmt(bonus)+' ₽':'не задан'}</b></span>
+            <select class="inp bonus-status" aria-label="Выплата бонуса менеджера по сделке ${escapeHtml(t.name)}" style="color:${t.managerBonusPaid===true?'#1a6b3c':'#854F0B'}" onchange="setManagerBonusPaid(${t.id},this.value,this)" ${bonus<=0||savingBonusPayments.has(t.id)?'disabled':''} ${bonus<=0?'title="Бонус не начислен"':''}>
+              <option value="unpaid" ${t.managerBonusPaid!==true?'selected':''}>Не выплачено</option>
+              <option value="paid" ${t.managerBonusPaid===true?'selected':''}>Выплачено</option>
+            </select>
+          </span>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:5px;flex-shrink:0">
@@ -927,6 +1295,7 @@ function renderArchive(){
   document.getElementById('archive-margin-total').style.color=totalMargin>=0?'#1a6b3c':'#c0392b';
   document.getElementById('archive-vat-total').textContent=fmt(totalVat)+' ₽';
   document.getElementById('archive-bonus-total').textContent=fmt(totalBonus)+' ₽';
+  document.getElementById('archive-bonus-due').textContent=fmt(totalBonusDue)+' ₽';
 }
 
 window.showTrash=function(){
@@ -976,6 +1345,7 @@ function renderList(elId,items,editing,normalFn,editFn){
   if(!items.length){el.innerHTML='<div style="font-size:13px;color:#aaa;padding:4px 0">Нет записей</div>';return;}
   el.innerHTML=items.map(item=>editing===item.id?editFn(item):normalFn(item)).join('');
 }
+scheduleMonthlyProfitRefresh();
 </script>
 </body>
 </html>
