@@ -1,0 +1,431 @@
+{
+  "version": 1,
+  "source": "kontur",
+  "title": "Контур Трак",
+  "revision": "2026-12-08.1",
+  "sections": [
+    {
+      "id": "capital",
+      "title": "Деньги и капитал",
+      "note": "",
+      "blocks": [
+        {
+          "id": "capital",
+          "title": "Фактическое тело",
+          "type": "metric",
+          "topic": "capital",
+          "scope": "all",
+          "format": "rub",
+          "value": {
+            "field": "capital"
+          },
+          "note": ""
+        },
+        {
+          "id": "main-cash",
+          "title": "Остаток на р/с",
+          "type": "metric",
+          "topic": "cash",
+          "scope": "all",
+          "format": "rub",
+          "value": {
+            "field": "cashAccounts.main"
+          },
+          "note": ""
+        },
+        {
+          "id": "margin-cash",
+          "title": "Р/с маржа",
+          "type": "metric",
+          "topic": "cash",
+          "scope": "all",
+          "format": "rub",
+          "value": {
+            "field": "cashAccounts.margin"
+          },
+          "note": ""
+        },
+        {
+          "id": "invested",
+          "title": "Вложено в технику",
+          "type": "metric",
+          "topic": "stock",
+          "scope": "all",
+          "format": "rub",
+          "value": {
+            "field": "invested"
+          },
+          "note": "Покупки и оплаченные брони"
+        },
+        {
+          "id": "initial",
+          "title": "Тело (план)",
+          "type": "metric",
+          "topic": "capital",
+          "scope": "all",
+          "format": "rub",
+          "value": {
+            "field": "initial"
+          },
+          "note": "Справочно · задано в КТ"
+        }
+      ]
+    },
+    {
+      "id": "profit",
+      "title": "Чистая прибыль за месяц",
+      "note": "Расчёт реестра КТ. Не прибавляется повторно к общей статистике CRM.",
+      "blocks": [
+        {
+          "id": "net-profit",
+          "title": "Чистая прибыль",
+          "type": "metric",
+          "topic": "profit",
+          "scope": "month",
+          "format": "rub",
+          "value": {
+            "op": "subtract",
+            "args": [
+              {
+                "op": "sum",
+                "data": "deals",
+                "where": [
+                  {
+                    "field": "status",
+                    "eq": "sold"
+                  },
+                  {
+                    "field": "saleDate",
+                    "month": true
+                  }
+                ],
+                "value": {
+                  "row": "margin"
+                }
+              },
+              {
+                "op": "sum",
+                "data": "deals",
+                "where": [
+                  {
+                    "field": "status",
+                    "eq": "sold"
+                  },
+                  {
+                    "field": "saleDate",
+                    "month": true
+                  }
+                ],
+                "value": {
+                  "op": "round",
+                  "args": [
+                    {
+                      "op": "divide",
+                      "args": [
+                        {
+                          "op": "multiply",
+                          "args": [
+                            {
+                              "op": "max",
+                              "args": [
+                                {
+                                  "row": "margin"
+                                },
+                                0
+                              ]
+                            },
+                            22
+                          ]
+                        },
+                        122
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "op": "sum",
+                "data": "deals",
+                "where": [
+                  {
+                    "field": "status",
+                    "eq": "sold"
+                  },
+                  {
+                    "field": "saleDate",
+                    "month": true
+                  }
+                ],
+                "value": {
+                  "row": "bonus"
+                }
+              },
+              {
+                "op": "sum",
+                "data": "payments",
+                "where": [
+                  {
+                    "field": "status",
+                    "eq": "planned"
+                  },
+                  {
+                    "field": "dueDate",
+                    "month": true
+                  }
+                ],
+                "value": {
+                  "row": "amount"
+                }
+              }
+            ]
+          },
+          "note": "Маржа − НДС 22/122 положительной маржи − начисленные бонусы − расходы месяца. Отсутствующая ставка бонуса требует сверки."
+        },
+        {
+          "id": "sold-margin",
+          "title": "Маржа продаж",
+          "type": "metric",
+          "topic": "profit",
+          "scope": "month",
+          "format": "rub",
+          "value": {
+            "op": "sum",
+            "data": "deals",
+            "where": [
+              {
+                "field": "status",
+                "eq": "sold"
+              },
+              {
+                "field": "saleDate",
+                "month": true
+              }
+            ],
+            "value": {
+              "row": "margin"
+            }
+          },
+          "note": "",
+          "detail": {
+            "data": "deals",
+            "where": [
+              {
+                "field": "status",
+                "eq": "sold"
+              },
+              {
+                "field": "saleDate",
+                "month": true
+              }
+            ],
+            "columns": [
+              {
+                "label": "Техника",
+                "field": "name",
+                "format": "text"
+              },
+              {
+                "label": "Продажа",
+                "field": "saleDate",
+                "format": "date"
+              },
+              {
+                "label": "Маржа",
+                "field": "margin",
+                "format": "rub"
+              },
+              {
+                "label": "Бонус",
+                "field": "bonus",
+                "format": "rub"
+              }
+            ]
+          }
+        },
+        {
+          "id": "vat",
+          "title": "Расчётный НДС",
+          "type": "metric",
+          "topic": "profit",
+          "scope": "month",
+          "format": "rub",
+          "value": {
+            "op": "sum",
+            "data": "deals",
+            "where": [
+              {
+                "field": "status",
+                "eq": "sold"
+              },
+              {
+                "field": "saleDate",
+                "month": true
+              }
+            ],
+            "value": {
+              "op": "round",
+              "args": [
+                {
+                  "op": "divide",
+                  "args": [
+                    {
+                      "op": "multiply",
+                      "args": [
+                        {
+                          "op": "max",
+                          "args": [
+                            {
+                              "row": "margin"
+                            },
+                            0
+                          ]
+                        },
+                        22
+                      ]
+                    },
+                    122
+                  ]
+                }
+              ]
+            }
+          },
+          "note": "Расчёт по сделкам, не банковский остаток и не налоговый долг"
+        },
+        {
+          "id": "bonuses",
+          "title": "Бонусы начислено",
+          "type": "metric",
+          "topic": "profit",
+          "scope": "month",
+          "format": "rub",
+          "value": {
+            "op": "sum",
+            "data": "deals",
+            "where": [
+              {
+                "field": "status",
+                "eq": "sold"
+              },
+              {
+                "field": "saleDate",
+                "month": true
+              }
+            ],
+            "value": {
+              "row": "bonus"
+            }
+          },
+          "note": ""
+        },
+        {
+          "id": "monthly-expenses",
+          "title": "Расходы месяца",
+          "type": "metric",
+          "topic": "payments",
+          "scope": "month",
+          "format": "rub",
+          "value": {
+            "op": "sum",
+            "data": "payments",
+            "where": [
+              {
+                "field": "status",
+                "eq": "planned"
+              },
+              {
+                "field": "dueDate",
+                "month": true
+              }
+            ],
+            "value": {
+              "row": "amount"
+            }
+          },
+          "note": "",
+          "detail": {
+            "data": "payments",
+            "where": [
+              {
+                "field": "status",
+                "eq": "planned"
+              },
+              {
+                "field": "dueDate",
+                "month": true
+              }
+            ],
+            "columns": [
+              {
+                "label": "Назначение",
+                "field": "name",
+                "format": "text"
+              },
+              {
+                "label": "Категория",
+                "field": "category",
+                "format": "text"
+              },
+              {
+                "label": "Сумма",
+                "field": "amount",
+                "format": "rub"
+              },
+              {
+                "label": "Срок",
+                "field": "dueDate",
+                "format": "date"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "calendar",
+      "title": "Предстоящие платежи",
+      "note": "",
+      "blocks": [
+        {
+          "id": "calendar",
+          "title": "Календарь платежей",
+          "type": "table",
+          "topic": "payments",
+          "scope": "month",
+          "data": "payments",
+          "where": [
+            {
+              "field": "status",
+              "eq": "planned"
+            },
+            {
+              "field": "dueDate",
+              "month": true
+            }
+          ],
+          "columns": [
+            {
+              "label": "Назначение",
+              "field": "name",
+              "format": "text"
+            },
+            {
+              "label": "Категория",
+              "field": "category",
+              "format": "text"
+            },
+            {
+              "label": "Сумма",
+              "field": "amount",
+              "format": "rub"
+            },
+            {
+              "label": "Срок",
+              "field": "dueDate",
+              "format": "date"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
