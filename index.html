@@ -286,7 +286,12 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
           <button class="btn" id="pay-copy-prev" style="font-size:12px;padding:6px 10px" onclick="copyPreviousMonthPayments()">Копировать предыдущий месяц</button>
         </div>
         <div id="pay-copy-message" style="font-size:11px;color:#888;line-height:1.5;margin-bottom:8px;display:none" aria-live="polite"></div>
+        <div id="pay-status-message" style="font-size:12px;color:#0F6E56;line-height:1.5;margin-bottom:8px;display:none" aria-live="polite"></div>
         <div id="pay-list"><div style="font-size:13px;color:#aaa">Нет платежей</div></div>
+        <details id="pay-paid-archive" style="border-top:1px solid #f0f0eb;padding-top:10px;margin-top:12px">
+          <summary style="font-size:13px;font-weight:500;cursor:pointer;color:#1a6b3c">Архив оплаченных платежей (<span id="pay-paid-count">0</span>)</summary>
+          <div id="pay-paid-list" style="margin-top:8px"></div>
+        </details>
         <div id="pay-unassigned-section" style="display:none;border-top:1px solid #f0f0eb;padding-top:10px;margin-top:10px">
           <div style="font-size:11px;color:#854F0B;margin-bottom:6px">Платежи без месяца — укажите месяц при редактировании</div>
           <div id="pay-unassigned-list"></div>
@@ -303,9 +308,14 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
           </div>
         </div>
         <div style="display:flex;justify-content:space-between;border-top:1px solid #f0f0eb;padding-top:10px;margin-top:10px">
-          <span style="font-size:12px;color:#888">Итого за выбранный месяц</span>
+          <span style="font-size:12px;color:#888">Осталось к оплате за месяц</span>
           <span class="med" style="color:#4338CA" id="pay-total">0 ₽</span>
         </div>
+        <div style="display:flex;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;font-size:12px;color:#888;margin-top:8px">
+          <span>Оплачено: <b id="pay-paid-total" style="color:#1a6b3c">0 ₽</b></span>
+          <span>Всего расходов за месяц: <b id="pay-month-total" style="color:#1a1a1a">0 ₽</b></span>
+        </div>
+        <div style="font-size:11px;color:#888;margin-top:6px;line-height:1.5">Архив и итоги — по месяцу учёта. Оплаченные расходы сохраняются в расчёте чистой прибыли.</div>
         <div style="font-size:11px;color:#888;margin-top:8px;line-height:1.5">У каждого месяца свой список. При смене месяца записи сохраняются; в новом месяце платежи добавляются заново.</div>
       </div>
 
@@ -473,8 +483,10 @@ let currentUser=null;
 let st={init:0,rs:0,rsDate:'',margin:0,vatRS:0,sc:0,am:0,tech:[],pay:[],recv:[],owe:[]};
 let editingTech=null,editingPay=null,editingRecv=null,editingOwe=null;
 const savingBonusPayments=new Set();
+const savingPaymentStatuses=new Set();
 let paymentCalendarMonth='';
 let copyingPayments=false,copyPaymentNotice='';
+let paymentStatusNotice='';
 
 const setSyncing=()=>{document.getElementById('sdot').className='sdot ssav';document.getElementById('slbl').textContent='сохраняем…';};
 const setSynced =()=>{document.getElementById('sdot').className='sdot sok'; document.getElementById('slbl').textContent='синхронизировано';};
@@ -578,6 +590,15 @@ function paymentMonth(payment){
   return validPaymentMonth(payment.month)?payment.month:recordMonth(payment.date);
 }
 
+function paymentPaid(payment){
+  return payment.paid===true;
+}
+
+function moscowDate(now=new Date()){
+  const parts=new Intl.DateTimeFormat('en',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);
+  return ['year','month','day'].map(type=>parts.find(p=>p.type===type).value).join('-');
+}
+
 function previousPaymentMonth(month){
   if(!validPaymentMonth(month))return '';
   const first=new Date(month+'-01T00:00:00Z');
@@ -633,7 +654,7 @@ function planPaymentMonthCopy(records,month,by,baseId){
     while(Object.prototype.hasOwnProperty.call(result.records,String(nextId)))nextId++;
     if(!Number.isSafeInteger(nextId))throw new Error('Invalid payment id');
     const id=nextId++;
-    result.records[String(id)]={id,name,amount,date,month,by,copiedFromId:sourceId,copiedFromMonth:previous};
+    result.records[String(id)]={id,name,amount,date,month,by,paid:false,copiedFromId:sourceId,copiedFromMonth:previous};
     result.added++;
   }
   return result;
@@ -795,15 +816,18 @@ function clearPaymentDraft(){
 }
 
 function renderPayRow(p){
+  const paid=paymentPaid(p),saving=copyingPayments||savingPaymentStatuses.has(p.id);
   return `<div class="row">
     <div style="min-width:0;flex:1">
       <div style="font-size:13px">${escapeHtml(p.name)}</div>
       <div style="font-size:11px;color:#aaa;margin-top:2px">${recordMonth(p.date)?new Date(p.date+'T00:00:00').toLocaleDateString('ru-RU'):'Дата не указана'} ${p.by?'· <span style="color:'+getU(p.by).color+'">'+escapeHtml(p.by)+'</span>':''}</div>
+      ${paid?`<div style="font-size:11px;color:#1a6b3c;margin-top:3px">Оплачено${recordMonth(p.paidDate)?' · отметка '+new Date(p.paidDate+'T00:00:00').toLocaleDateString('ru-RU'):''}</div>`:''}
     </div>
-    <div style="display:flex;align-items:center;gap:5px;flex-shrink:0">
+    <div style="display:flex;align-items:center;justify-content:flex-end;gap:5px;flex-wrap:wrap;max-width:65%">
       <b style="color:#4338CA">${fmt(p.amount)} ₽</b>
-      <button class="btn-icon" onclick="startEditPay(${p.id})" ${copyingPayments?'disabled':''}>✏️</button>
-      <button class="btn-icon btn-del" onclick="removePay(${p.id})" ${copyingPayments?'disabled':''}>✕</button>
+      <button class="btn-icon ${paid?'':'btn-ok'}" onclick="setPaymentPaid(${p.id},${paid?'false':'true'})" aria-label="${paid?'Вернуть в предстоящие':'Отметить оплаченным'}: ${escapeHtml(p.name)}" ${saving?'disabled':''}>${savingPaymentStatuses.has(p.id)?'Сохраняем…':paid?'Вернуть':'Оплачено'}</button>
+      <button class="btn-icon" onclick="startEditPay(${p.id})" ${saving?'disabled':''}>✏️</button>
+      <button class="btn-icon btn-del" onclick="removePay(${p.id})" ${saving?'disabled':''}>✕</button>
     </div>
   </div>`;
 }
@@ -840,17 +864,26 @@ function renderPayments(){
   }
   if(!copyingPayments)paymentCalendarMonth=currentMonth;
   if(!validPaymentMonth(input.value))input.value=currentMonth;
-  input.disabled=copyingPayments;
-  document.getElementById('pay-copy-prev').disabled=copyingPayments||editingPay!==null;
+  input.disabled=copyingPayments||savingPaymentStatuses.size>0;
+  document.getElementById('pay-copy-prev').disabled=copyingPayments||editingPay!==null||savingPaymentStatuses.size>0;
   document.getElementById('pay-copy-prev').textContent=copyingPayments?'Копируем…':'Копировать предыдущий месяц';
   document.getElementById('pay-add-btn').disabled=copyingPayments;
   const notice=document.getElementById('pay-copy-message');
   notice.textContent=copyPaymentNotice;
   notice.style.display=copyPaymentNotice?'block':'none';
+  const statusNotice=document.getElementById('pay-status-message');
+  statusNotice.textContent=paymentStatusNotice;
+  statusNotice.style.display=paymentStatusNotice?'block':'none';
   const items=st.pay.filter(p=>!p.deleted&&paymentMonth(p)===input.value);
-  renderList('pay-list',items,editingPay,renderPayRow,renderPayEditor);
-  if(!items.length)document.getElementById('pay-list').innerHTML='<div style="font-size:13px;color:#aaa;padding:4px 0">Нет платежей за выбранный месяц</div>';
-  document.getElementById('pay-total').textContent=fmt(items.reduce((sum,p)=>sum+(Number(p.amount)||0),0))+' ₽';
+  const pending=items.filter(p=>!paymentPaid(p)),paid=items.filter(paymentPaid);
+  renderList('pay-list',pending,editingPay,renderPayRow,renderPayEditor);
+  if(!pending.length)document.getElementById('pay-list').innerHTML='<div style="font-size:13px;color:#aaa;padding:4px 0">Нет предстоящих платежей за выбранный месяц</div>';
+  renderList('pay-paid-list',paid,editingPay,renderPayRow,renderPayEditor);
+  const sum=rows=>rows.reduce((total,p)=>total+(Number(p.amount)||0),0);
+  document.getElementById('pay-total').textContent=fmt(sum(pending))+' ₽';
+  document.getElementById('pay-paid-total').textContent=fmt(sum(paid))+' ₽';
+  document.getElementById('pay-month-total').textContent=fmt(sum(items))+' ₽';
+  document.getElementById('pay-paid-count').textContent=String(paid.length);
   const unassigned=st.pay.filter(p=>!p.deleted&&!paymentMonth(p));
   document.getElementById('pay-unassigned-section').style.display=unassigned.length?'block':'none';
   if(unassigned.length)renderList('pay-unassigned-list',unassigned,editingPay,renderPayRow,renderPayEditor);
@@ -858,17 +891,18 @@ function renderPayments(){
 }
 
 window.changePayMonth=function(){
-  if(copyingPayments)return;
+  if(copyingPayments||savingPaymentStatuses.size)return;
   const input=document.getElementById('pay-month');
   if(!validPaymentMonth(input.value))input.value=moscowMonth();
   editingPay=null;
   copyPaymentNotice='';
+  paymentStatusNotice='';
   clearPaymentDraft();
   renderPayments();
 };
 
 window.copyPreviousMonthPayments=async function(){
-  if(copyingPayments||editingPay!==null)return;
+  if(copyingPayments||editingPay!==null||savingPaymentStatuses.size)return;
   const month=document.getElementById('pay-month').value;
   if(!validPaymentMonth(month)||!previousPaymentMonth(month)){alert('Выберите месяц для копирования.');return;}
   copyingPayments=true;copyPaymentNotice='Копируем платежи предыдущего месяца…';
@@ -905,8 +939,40 @@ window.addPay=async function(){
   if(!name||!amount)return;
   if(!validPaymentMonth(month)){alert('Выберите месяц платежа.');return;}
   if(date&&recordMonth(date)!==month){alert('Дата платежа должна относиться к выбранному месяцу. Измените дату или выберите другой месяц.');return;}
-  const id=Date.now();await fbSet('data/pay/'+id,{id,name,date,month,amount,by:currentUser});
+  const id=Date.now();await fbSet('data/pay/'+id,{id,name,date,month,amount,paid:false,by:currentUser});
   clearPaymentDraft();
+};
+
+window.setPaymentPaid=async function(id,paid){
+  if(typeof paid!=='boolean'||copyingPayments||savingPaymentStatuses.has(id))return;
+  const original=st.pay.find(p=>p.id===id);
+  if(!original||original.deleted)return;
+  if(!paymentMonth(original)){paymentStatusNotice='Сначала укажите месяц платежа при редактировании.';renderPayments();return;}
+  const amount=Number(original.amount),month=paymentMonth(original),at=Date.now(),by=currentUser;
+  if(!Number.isFinite(amount)){paymentStatusNotice='Проверьте сумму платежа перед отметкой об оплате.';renderPayments();return;}
+  savingPaymentStatuses.add(id);paymentStatusNotice='Сохраняем статус платежа…';
+  renderPayments();setSyncing();
+  let outcome='changed';
+  try{
+    const result=await db.ref('data/pay/'+id).transaction(item=>{
+      if(!item||item.deleted){outcome='missing';return;}
+      if(paymentPaid(item)===paid){outcome='already';return;}
+      if(Number(item.amount)!==amount||paymentMonth(item)!==month){outcome='changed';return;}
+      const updated={...item,paid};
+      if(paid){updated.paidAt=at;updated.paidDate=moscowDate(new Date(at));updated.paidBy=by;}
+      else{delete updated.paidAt;delete updated.paidDate;delete updated.paidBy;}
+      outcome='saved';return updated;
+    });
+    setSynced();
+    paymentStatusNotice=result.committed?(paid?'Платёж сохранён в архиве оплаченных.':'Платёж возвращён в предстоящие.'):
+      outcome==='already'?(paid?'Платёж уже отмечен оплаченным.':'Платёж уже находится в предстоящих.'):
+      'Статус не изменён: платёж удалён или изменился. Проверьте сумму и месяц.';
+  }catch(error){
+    paymentStatusNotice='Не удалось подтвердить сохранение. Проверьте соединение и повторите отметку.';
+    document.getElementById('sdot').className='sdot ssav';document.getElementById('slbl').textContent='не удалось сохранить';
+  }finally{
+    savingPaymentStatuses.delete(id);renderPayments();
+  }
 };
 window.removePay=async function(id){
   const item=st.pay.find(p=>p.id===id);if(!item)return;
