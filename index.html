@@ -64,6 +64,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .itag-sold{background:#e8f5e9;color:#1b5e20}
 .archive-row{display:flex;justify-content:space-between;align-items:flex-start;padding:10px 0;border-bottom:1px solid #f0f0eb;gap:8px}
 .archive-row:last-child{border-bottom:none}
+.deal-margin{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:3px 2px;color:#666}
+.deal-margin output{font-weight:600;color:#1a1a1a}
 .bonus-field{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#f5f5f0;border-radius:8px;padding:8px 10px;font-size:12px}
 .bonus-field .inp{width:auto;flex:1;min-width:110px}
 .bonus-amount{font-weight:600;color:#854F0B;white-space:nowrap}
@@ -221,14 +223,10 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
               </select>
               <input class="inp" type="date" id="tech-date">
             </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:6px;align-items:start">
+            <div style="display:grid;grid-template-columns:1fr auto;gap:6px;align-items:start">
               <div class="amount-field">
                 <input class="inp" type="number" id="tech-amount" placeholder="Сумма покупки ₽" step="100000">
                 <label class="field-caption" for="tech-amount">Цена покупки</label>
-              </div>
-              <div class="amount-field">
-                <input class="inp" type="number" id="tech-margin" placeholder="План. маржа ₽" step="10000">
-                <label class="field-caption" for="tech-margin">Планируемая маржа</label>
               </div>
               <button class="btn" onclick="addTech()">+</button>
             </div>
@@ -239,17 +237,18 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
               </div>
               <input class="inp" type="text" id="tech-extra-note" placeholder="Комментарий (за что)">
             </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;align-items:start">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:start">
               <select class="inp" id="tech-status">
                 <option value="active">В продаже</option>
                 <option value="sold">Продано</option>
               </select>
-              <div class="amount-field">
-                <input class="inp" type="number" id="tech-sell-price" placeholder="Цена продажи ₽" step="100000">
-                <label class="field-caption" for="tech-sell-price">Цена продажи</label>
-              </div>
               <input class="inp" type="date" id="tech-sell-date" placeholder="Дата продажи">
             </div>
+            <div class="amount-field">
+              <input class="inp" type="number" id="tech-sell-price" placeholder="Цена продажи ₽" step="100000">
+              <label class="field-caption" for="tech-sell-price">Цена продажи</label>
+            </div>
+            <div class="deal-margin"><span>Расчётная маржа</span><output id="tech-margin-preview" aria-label="Расчётная маржа" aria-live="polite">—</output></div>
             <div class="bonus-field">
               <label for="tech-bonus-rate">Бонус менеджера</label>
               <select class="inp" id="tech-bonus-rate">
@@ -259,7 +258,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
               </select>
               <output class="bonus-amount" id="tech-bonus-preview" aria-live="polite">0 ₽</output>
             </div>
-            <div style="font-size:11px;color:#888">Маржа = продажа − покупка − доп. расходы. Бонус начисляется при продаже, при убытке — 0 ₽.</div>
+            <div style="font-size:11px;color:#888">Маржа = продажа − покупка − доп. расходы. Бонус начисляется при продаже. При убытке — 0 ₽.</div>
           </div>
         </div>
         <div style="display:flex;justify-content:space-between;border-top:1px solid #f0f0eb;padding-top:10px;margin-top:10px">
@@ -268,9 +267,6 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
             <span class="med" style="color:#854F0B" id="tech-total">0 ₽</span>
             <div style="font-size:11px;margin-top:3px" id="tech-total-margin"></div>
           </div>
-        </div>
-        <div style="margin-top:8px;background:#f0f7f0;border-radius:8px;padding:8px 12px;font-size:12px;color:#1a6b3c;display:none" id="tech-margin-hint">
-          💡 Потенциальная маржа при продаже всей техники: <b id="tech-margin-potential">—</b>
         </div>
       </div>
 
@@ -564,11 +560,34 @@ function getManagerBonusRate(value){
   return rate===15||rate===20?rate:0;
 }
 
+function dealMargin(t){
+  return Number(t.sellPrice)-(Number(t.amount)||0)-(Number(t.extra)||0);
+}
+
+function previewDealMargin(t){
+  if(!(Number(t.sellPrice)>0)||!(Number(t.amount)>0))return null;
+  const margin=dealMargin(t);
+  return Number.isFinite(margin)?margin:null;
+}
+
+function formatDealMargin(t){
+  const margin=previewDealMargin(t);
+  return margin===null?'—':fmt(margin)+' ₽';
+}
+
+function bonusFromMargin(margin,rate){
+  return Math.round(Math.max(0,margin)*getManagerBonusRate(rate)/100);
+}
+
+function previewManagerBonus(t){
+  const margin=previewDealMargin(t);
+  return margin===null?0:bonusFromMargin(margin,t.managerBonusRate);
+}
+
 function managerBonus(t){
   const rate=getManagerBonusRate(t.managerBonusRate);
   if((t.status||'').trim()!=='sold'||!rate||!t.sellPrice)return 0;
-  const margin=Number(t.sellPrice)-(Number(t.amount)||0)-(Number(t.extra)||0);
-  return Math.round(Math.max(0,margin)*rate/100);
+  return bonusFromMargin(dealMargin(t),rate);
 }
 
 function moscowMonth(now=new Date()){
@@ -746,13 +765,13 @@ window.updateManagerBonusPreview=function(id){
   const editing=id!==undefined;
   const field=name=>document.getElementById(editing?'et-'+name+'-'+id:'tech-'+name);
   const item={
-    status:field('status').value,
     amount:parseFloat(field(editing?'amt':'amount').value)||0,
     extra:parseFloat(field(editing?'ext':'extra').value)||0,
     sellPrice:parseFloat(field(editing?'sell':'sell-price').value)||0,
     managerBonusRate:field('bonus-rate').value
   };
-  field('bonus-preview').textContent=fmt(managerBonus(item))+' ₽';
+  field('margin-preview').textContent=formatDealMargin(item);
+  field('bonus-preview').textContent=fmt(previewManagerBonus(item))+' ₽';
 };
 
 window.addTech=async function(){
@@ -761,7 +780,6 @@ window.addTech=async function(){
   const type=document.getElementById('tech-type').value;
   const date=document.getElementById('tech-date').value;
   const amount=parseFloat(document.getElementById('tech-amount').value)||0;
-  const margin=parseFloat(document.getElementById('tech-margin').value)||0;
   const extra=parseFloat(document.getElementById('tech-extra').value)||0;
   const extraNote=document.getElementById('tech-extra-note').value.trim();
   const status=document.getElementById('tech-status').value;
@@ -770,12 +788,11 @@ window.addTech=async function(){
   const managerBonusRate=getManagerBonusRate(document.getElementById('tech-bonus-rate').value);
   if(!name||!amount)return;
   if(status==='sold'&&!managerBonusRate){alert('Выберите бонус менеджера: 15% или 20%.');return;}
-  const id=Date.now();await fbSet('data/tech/'+id,{id,name,vin,type,date,amount,margin,extra,extraNote,status,sellPrice,sellDate,managerBonusRate,by:currentUser});
+  const id=Date.now();await fbSet('data/tech/'+id,{id,name,vin,type,date,amount,extra,extraNote,status,sellPrice,sellDate,managerBonusRate,by:currentUser});
   document.getElementById('tech-name').value='';
   document.getElementById('tech-vin').value='';
   document.getElementById('tech-date').value='';
   document.getElementById('tech-amount').value='';
-  document.getElementById('tech-margin').value='';
   document.getElementById('tech-extra').value='';
   document.getElementById('tech-extra-note').value='';
   document.getElementById('tech-status').value='active';
@@ -797,7 +814,6 @@ window.saveEditTech=async function(id){
   const type=document.getElementById('et-type-'+id).value;
   const date=document.getElementById('et-date-'+id).value;
   const amount=parseFloat(document.getElementById('et-amt-'+id).value)||0;
-  const margin=parseFloat(document.getElementById('et-mgn-'+id).value)||0;
   const extra=parseFloat(document.getElementById('et-ext-'+id).value)||0;
   const extraNote=document.getElementById('et-enote-'+id).value.trim();
   const status=document.getElementById('et-status-'+id).value;
@@ -807,7 +823,7 @@ window.saveEditTech=async function(id){
   if(!name||!amount)return;
   if(status==='sold'&&!managerBonusRate){alert('Выберите бонус менеджера: 15% или 20%.');return;}
   const item=st.tech.find(t=>t.id===id);
-  await fbSet('data/tech/'+id,{...item,name,vin,type,date,amount,margin,extra,extraNote,status,sellPrice,sellDate,managerBonusRate});editingTech=null;render();
+  await fbSet('data/tech/'+id,{...item,name,vin,type,date,amount,extra,extraNote,status,sellPrice,sellDate,managerBonusRate});editingTech=null;render();
 };
 
 // ПЛАТЕЖИ
@@ -1044,7 +1060,6 @@ function render(){
   const soldTech=st.tech.filter(t=>(t.status||'').trim()==='sold');
   const techTotal=activeTech.reduce((a,t)=>a+t.amount,0);
   const extraTotal=activeTech.reduce((a,t)=>a+(t.extra||0),0);
-  const marginTotal=activeTech.reduce((a,t)=>a+(t.margin||0),0);
   const recvTotal=st.recv.reduce((a,r)=>a+r.amount,0);
   const oweTotal =st.owe.reduce((a,o)=>a+o.amount,0);
 
@@ -1072,31 +1087,11 @@ function render(){
   document.getElementById('tech-total').textContent=fmt(techTotal+extraTotal)+' ₽';
   const techTotalEl=document.getElementById('tech-total-margin');
   if(techTotalEl) techTotalEl.textContent=extraTotal?fmt(extraTotal)+' ₽ доп. расходы':'';
-  const hintEl=document.getElementById('tech-margin-hint');
-  const potEl=document.getElementById('tech-margin-potential');
-  if(hintEl && potEl){
-    if(marginTotal){
-      hintEl.style.display='block';
-      potEl.textContent=fmt(marginTotal)+' ₽';
-      potEl.style.color=marginTotal<0?'#c0392b':'#1a6b3c';
-    } else {
-      hintEl.style.display='none';
-    }
-  }
   document.getElementById('recv-total').textContent=fmt(recvTotal)+' ₽';
   document.getElementById('owe-total').textContent=fmt(oweTotal)+' ₽';
   document.getElementById('margin-display').textContent=st.margin?fmt(st.margin)+' ₽':'—';
   const bmd = document.getElementById('body-margin-display');
   if(bmd) bmd.textContent=st.margin?fmt(st.margin)+' ₽':'—';
-  const pmd = document.getElementById('potential-margin-display');
-  if(pmd){
-    pmd.textContent = marginTotal ? fmt(marginTotal)+' ₽' : '—';
-    pmd.style.color = marginTotal < 0 ? '#c0392b' : '#7c3aed';
-  }
-  // убираем старый hint блок если есть
-  const hintEl2=document.getElementById('tech-margin-hint');
-  if(hintEl2) hintEl2.style.display='none';
-
   // СВОДКА
   const debts=recvTotal-oweTotal;
   document.getElementById('s-actual').textContent=hasData?fmt(actual):'—';
@@ -1192,7 +1187,6 @@ function render(){
             return `<span style="font-size:11px;padding:2px 8px;border-radius:6px;background:${bg};color:${color};font-weight:${weight}">📅 ${days} дн. в продаже${days>60?' 🔴':''}</span>`;
           })():''}
           ${t.extra?`<span style="font-size:11px;padding:1px 7px;border-radius:6px;background:#f5f0ff;color:#6b3fa0">доп. ${fmt(t.extra)} ₽${t.extraNote?` · ${t.extraNote}`:''}</span>`:''}
-          ${t.margin?`<span style="font-size:11px;padding:1px 7px;border-radius:6px;background:${t.margin<0?'#fff0f0':'#eafaf1'};color:${t.margin<0?'#c0392b':'#1a6b3c'}">план. маржа ${fmt(t.margin)} ₽</span>`:''}
           ${t.by?`<span style="font-size:11px;color:${getU(t.by).color}">· ${t.by}</span>`:''}
         </div>
       </div>
@@ -1230,10 +1224,6 @@ function renderTechEditor(t){
         <div style="display:grid;grid-template-columns:1fr;gap:6px">
           <input class="inp" type="text" id="et-enote-${t.id}" value="${t.extraNote||''}" placeholder="Комментарий к доп. расходам">
         </div>
-        <div class="amount-field">
-          <input class="inp" type="number" id="et-mgn-${t.id}" value="${t.margin||''}" step="10000" placeholder="План. маржа ₽">
-          <label class="field-caption" for="et-mgn-${t.id}">Планируемая маржа</label>
-        </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
           <select class="inp" id="et-status-${t.id}"><option value="active" ${(t.status||'active')==='active'?'selected':''}>В продаже</option><option value="sold" ${t.status==='sold'?'selected':''}>Продано</option></select>
           <input class="inp" type="date" id="et-sdate-${t.id}" value="${t.sellDate||''}" placeholder="Дата продажи">
@@ -1242,6 +1232,7 @@ function renderTechEditor(t){
           <input class="inp" type="number" id="et-sell-${t.id}" value="${t.sellPrice||''}" step="10000" placeholder="Цена продажи ₽">
           <label class="field-caption" for="et-sell-${t.id}">Цена продажи</label>
         </div>
+        <div class="deal-margin"><span>Расчётная маржа</span><output id="et-margin-preview-${t.id}" aria-label="Расчётная маржа" aria-live="polite">${formatDealMargin(t)}</output></div>
         <div class="bonus-field">
           <label for="et-bonus-rate-${t.id}">Бонус менеджера</label>
           <select class="inp" id="et-bonus-rate-${t.id}">
@@ -1249,9 +1240,9 @@ function renderTechEditor(t){
             <option value="15" ${getManagerBonusRate(t.managerBonusRate)===15?'selected':''}>15% от маржи</option>
             <option value="20" ${getManagerBonusRate(t.managerBonusRate)===20?'selected':''}>20% от маржи</option>
           </select>
-          <output class="bonus-amount" id="et-bonus-preview-${t.id}" aria-live="polite">${fmt(managerBonus(t))} ₽</output>
+          <output class="bonus-amount" id="et-bonus-preview-${t.id}" aria-live="polite">${fmt(previewManagerBonus(t))} ₽</output>
         </div>
-        <div style="font-size:11px;color:#888">Маржа = продажа − покупка − доп. расходы. При убытке бонус — 0 ₽.</div>
+        <div style="font-size:11px;color:#888">Маржа = продажа − покупка − доп. расходы. Бонус начисляется при продаже. При убытке — 0 ₽.</div>
         <div style="display:flex;gap:6px;justify-content:flex-end">
           <button class="btn-icon btn-ok" onclick="saveEditTech(${t.id})">✓</button>
           <button class="btn-icon" onclick="cancelEditTech()">✕</button>
