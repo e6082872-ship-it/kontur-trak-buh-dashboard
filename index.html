@@ -66,6 +66,10 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .archive-row:last-child{border-bottom:none}
 .deal-margin{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:3px 2px;color:#666}
 .deal-margin output{font-weight:600;color:#1a1a1a}
+.tech-deal-preview{display:flex;flex-wrap:wrap;gap:3px 12px;margin-top:5px;font-size:12px;color:#666}
+.tech-deal-preview .margin-value{color:#1a6b3c}
+.tech-deal-preview .margin-loss{color:#c0392b}
+.tech-deal-preview .bonus-value{color:#854F0B}
 .bonus-field{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#f5f5f0;border-radius:8px;padding:8px 10px;font-size:12px}
 .bonus-field .inp{width:auto;flex:1;min-width:110px}
 .bonus-amount{font-weight:600;color:#854F0B;white-space:nowrap}
@@ -1173,6 +1177,8 @@ function render(){
     t=>{
       const days=t.type==='purchase'&&t.date?Math.floor((Date.now()-new Date(t.date+'T00:00:00').getTime())/(1000*60*60*24)):0;
       const over60=t.type==='purchase'&&days>60;
+      const margin=previewDealMargin(t);
+      const bonusRate=getManagerBonusRate(t.managerBonusRate);
       return `<div class="row" style="${over60?'background:#fff5f5;border-radius:8px;padding:8px;margin:2px -4px;border-left:3px solid #e74c3c;':''}">
       <div style="min-width:0;flex:1">
         <div style="font-size:13px;font-weight:${over60?'600':'400'}">${t.name}</div>
@@ -1189,6 +1195,10 @@ function render(){
           ${t.extra?`<span style="font-size:11px;padding:1px 7px;border-radius:6px;background:#f5f0ff;color:#6b3fa0">доп. ${fmt(t.extra)} ₽${t.extraNote?` · ${t.extraNote}`:''}</span>`:''}
           ${t.by?`<span style="font-size:11px;color:${getU(t.by).color}">· ${t.by}</span>`:''}
         </div>
+        ${margin===null?'':`<div class="tech-deal-preview">
+          <span>Маржа: <b class="${margin<0?'margin-loss':'margin-value'}">${fmt(margin)} ₽</b></span>
+          <span>Бонус${bonusRate?` ${bonusRate}%`:''}: ${bonusRate?`<b class="bonus-value">${fmt(bonusFromMargin(margin,bonusRate))} ₽</b>`:'не задан'}</span>
+        </div>`}
       </div>
       <div style="display:flex;align-items:center;gap:5px;flex-shrink:0">
         <b style="color:#854F0B">−${fmt(t.amount+(t.extra||0))} ₽</b>
