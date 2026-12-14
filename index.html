@@ -1196,6 +1196,7 @@ function render(){
           ${t.by?`<span style="font-size:11px;color:${getU(t.by).color}">· ${t.by}</span>`:''}
         </div>
         ${margin===null?'':`<div class="tech-deal-preview">
+          <span>Цена продажи: <b>${fmt(Number(t.sellPrice))} ₽</b></span>
           <span>Маржа: <b class="${margin<0?'margin-loss':'margin-value'}">${fmt(margin)} ₽</b></span>
           <span>Бонус${bonusRate?` ${bonusRate}%`:''}: ${bonusRate?`<b class="bonus-value">${fmt(bonusFromMargin(margin,bonusRate))} ₽</b>`:'не задан'}</span>
         </div>`}
