@@ -164,7 +164,10 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
         <div class="surface" style="border-left:3px solid #1D9E75">
           <div class="lbl" style="min-height:32px">Р/С маржа</div>
           <div class="big" id="body-margin-display" style="color:#0F6E56">—</div>
-          <div style="font-size:11px;color:#aaa;margin-top:4px">Из раздела маржи от продаж</div>
+          <div style="margin-top:8px;display:grid;gap:5px">
+            <input class="inp" type="number" id="margin-inp" aria-label="Остаток на маржинальном счёте" placeholder="₽" step="10000">
+            <button class="btn" style="width:100%" onclick="saveMargin()">Сохранить</button>
+          </div>
         </div>
 
         <!-- Р/С НДС -->
@@ -372,22 +375,6 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 
     </div>
 
-    <!-- МАРЖА -->
-    <div class="card card-green">
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
-        <span style="font-size:18px">💰</span>
-        <div style="font-size:13px;font-weight:500">Маржа от продаж · отдельный счёт</div>
-      </div>
-      <div>
-        <div class="lbl">Остаток счёта маржи (₽)</div>
-        <div class="big" id="margin-display" style="color:#0F6E56">—</div>
-        <div style="display:flex;gap:6px;margin-top:10px;max-width:400px">
-          <input class="inp" type="number" id="margin-inp" placeholder="Сумма ₽" step="50000">
-          <button class="btn" onclick="saveMargin()">Сохранить</button>
-        </div>
-      </div>
-    </div>
-
     <!-- АРХИВ ПРОДАЖ -->
     <div class="card" id="archive-card" style="border-left:4px solid #27ae60">
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px">
@@ -498,7 +485,9 @@ function listenAll(){
   db.ref('data').on('value',snap=>{
     const d=snap.val()||{};
     st.init  =d.init  ||0; st.rs    =d.rs    ||0; st.rsDate=d.rsDate||'';
-    st.margin=d.margin||0; st.vatRS =d.vatRS ||0; st.sc    =d.sc    ||0; st.am=d.am||0;
+    const previousMargin=st.marginBalance;
+    st.marginBalance=d.margin??null;
+    st.margin=st.marginBalance??0; st.vatRS =d.vatRS ||0; st.sc    =d.sc    ||0; st.am=d.am||0;
     if(st.vatRS) document.getElementById('vat-rs-inp').value=st.vatRS;
     st.tech=d.tech?Object.values(d.tech).filter(x=>!x.deleted):[];
     st.pay =d.pay ?Object.values(d.pay).filter(x=>!x.deleted).sort((a,b)=>(a.date||'').localeCompare(b.date||'')):[];
@@ -515,7 +504,7 @@ function listenAll(){
     if(trashBtn)trashBtn.textContent='🗑 Корзина'+(trashCount?` (${trashCount})`:'');
     if(st.init)   document.getElementById('body-init-inp').value=st.init;
     if(st.rs)     document.getElementById('rs-inp').value=st.rs;
-    if(st.margin) document.getElementById('margin-inp').value=st.margin;
+    if(previousMargin!==st.marginBalance) document.getElementById('margin-inp').value=st.marginBalance??'';
     render();
   });
   db.ref('presence').on('value',snap=>renderOnline(snap.val()||{}));
@@ -555,7 +544,11 @@ window.saveRS=async function(){
   const v=parseFloat(document.getElementById('rs-inp').value)||0;if(!v)return;
   await fbSet('data/rs',v);await fbSet('data/rsDate',new Date().toLocaleDateString('ru-RU'));
 };
-window.saveMargin=async function(){await fbSet('data/margin',parseFloat(document.getElementById('margin-inp').value)||0);};
+window.saveMargin=async function(){
+  const input=document.getElementById('margin-inp');
+  if(!Number.isFinite(input.valueAsNumber))return;
+  await fbSet('data/margin',input.valueAsNumber);
+};
 window.saveVatRS=async function(){await fbSet('data/vatRS',parseFloat(document.getElementById('vat-rs-inp').value)||0);};
 
 // ТЕХНИКА
@@ -1093,9 +1086,7 @@ function render(){
   if(techTotalEl) techTotalEl.textContent=extraTotal?fmt(extraTotal)+' ₽ доп. расходы':'';
   document.getElementById('recv-total').textContent=fmt(recvTotal)+' ₽';
   document.getElementById('owe-total').textContent=fmt(oweTotal)+' ₽';
-  document.getElementById('margin-display').textContent=st.margin?fmt(st.margin)+' ₽':'—';
-  const bmd = document.getElementById('body-margin-display');
-  if(bmd) bmd.textContent=st.margin?fmt(st.margin)+' ₽':'—';
+  document.getElementById('body-margin-display').textContent=st.marginBalance==null?'—':fmt(st.marginBalance)+' ₽';
   // СВОДКА
   const debts=recvTotal-oweTotal;
   document.getElementById('s-actual').textContent=hasData?fmt(actual):'—';
