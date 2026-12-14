@@ -168,6 +168,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
             <input class="inp" type="number" id="margin-inp" aria-label="Остаток на маржинальном счёте" placeholder="₽" step="10000">
             <button class="btn" style="width:100%" onclick="saveMargin()">Сохранить</button>
           </div>
+          <div style="font-size:11px;color:#aaa;margin-top:4px" id="margin-date">Дата обновления не указана</div>
         </div>
 
         <!-- Р/С НДС -->
@@ -487,6 +488,7 @@ function listenAll(){
     st.init  =d.init  ||0; st.rs    =d.rs    ||0; st.rsDate=d.rsDate||'';
     const previousMargin=st.marginBalance;
     st.marginBalance=d.margin??null;
+    st.marginDate=d.marginDate||'';
     st.margin=st.marginBalance??0; st.vatRS =d.vatRS ||0; st.sc    =d.sc    ||0; st.am=d.am||0;
     if(st.vatRS) document.getElementById('vat-rs-inp').value=st.vatRS;
     st.tech=d.tech?Object.values(d.tech).filter(x=>!x.deleted):[];
@@ -547,7 +549,14 @@ window.saveRS=async function(){
 window.saveMargin=async function(){
   const input=document.getElementById('margin-inp');
   if(!Number.isFinite(input.valueAsNumber))return;
-  await fbSet('data/margin',input.valueAsNumber);
+  const marginDate=new Date().toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'});
+  setSyncing();
+  try{
+    await db.ref('data').update({margin:input.valueAsNumber,marginDate});
+    setSynced();
+  }catch{
+    document.getElementById('slbl').textContent='не удалось сохранить';
+  }
 };
 window.saveVatRS=async function(){await fbSet('data/vatRS',parseFloat(document.getElementById('vat-rs-inp').value)||0);};
 
@@ -1087,6 +1096,7 @@ function render(){
   document.getElementById('recv-total').textContent=fmt(recvTotal)+' ₽';
   document.getElementById('owe-total').textContent=fmt(oweTotal)+' ₽';
   document.getElementById('body-margin-display').textContent=st.marginBalance==null?'—':fmt(st.marginBalance)+' ₽';
+  document.getElementById('margin-date').textContent=st.marginDate?'Обновлено: '+st.marginDate:'Дата обновления не указана';
   // СВОДКА
   const debts=recvTotal-oweTotal;
   document.getElementById('s-actual').textContent=hasData?fmt(actual):'—';
