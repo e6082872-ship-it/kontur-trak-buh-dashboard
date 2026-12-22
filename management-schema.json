@@ -2,7 +2,7 @@
   "version": 1,
   "source": "kontur",
   "title": "Контур Трак",
-  "revision": "2026-12-15.1",
+  "revision": "2026-12-22.1",
   "sections": [
     {
       "id": "capital",
@@ -638,5 +638,43 @@
         }
       ]
     }
-  ]
+  ],
+  "summaryMetrics": {
+    "schema": 1,
+    "modelRevision": "2026-12-22.1",
+    "recordCount": {
+      "op": "count",
+      "data": "deals"
+    },
+    "actualMargin": {
+      "value": {
+        "op": "subtract",
+        "args": [
+          {
+            "field": "capital"
+          },
+          {
+            "field": "initial"
+          }
+        ]
+      },
+      "description": "Фактическое тело денег − тело (план) из КТ. Фактическое тело учитывает основной и маржинальный счета, технику и брони, дополнительные расходы, нам должны и мы должны.",
+      "components": [
+        {
+          "label": "Фактическое тело денег",
+          "value": {
+            "field": "capital"
+          },
+          "sign": 1
+        },
+        {
+          "label": "Тело (план)",
+          "value": {
+            "field": "initial"
+          },
+          "sign": -1
+        }
+      ]
+    }
+  }
 }
